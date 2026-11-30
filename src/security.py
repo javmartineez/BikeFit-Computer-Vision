@@ -1,6 +1,5 @@
 """Sistema de seguridad: contraseña de gestos (número de dedos).
 
-Antes hay que guardar el rango HSV de la piel con fingers_test.py (data/skin_hsv.npz).
 Uso: enseña la secuencia de dedos dentro del recuadro verde, de uno en uno.
   - Un gesto se registra cuando se mantiene STABLE_FRAMES frames seguidos.
   - Para repetir el mismo número hay que cambiar de gesto o sacar la mano entre medias.

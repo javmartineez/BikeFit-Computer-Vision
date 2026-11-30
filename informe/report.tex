@@ -1,0 +1,102 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-tabla,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{parskip}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\emergencystretch}{2em}
+\lstset{language=Python, basicstyle=\ttfamily\small, backgroundcolor=\color{gray!10},
+        columns=fullflexible, keepspaces=true, breaklines=true, frame=none}
+
+%% ----------------------------------------------------------------------
+%%    Utilidades provisionales (borrar al terminar el informe)
+%% ----------------------------------------------------------------------
+% \pend{texto}: valor o frase pendiente, en rojo para que se vea al revisar.
+\newcommand{\pend}[1]{\textcolor{red}{[#1]}}
+% \figura{ancho}{ruta}: incluye la figura si existe; si no, dibuja un recuadro.
+\newcommand{\figura}[2]{%
+    \IfFileExists{#2}{\includegraphics[width=#1]{#2}}{%
+        \fbox{\parbox[c][0.25\textheight][c]{#1}{\centering\color{red}\ttfamily pendiente: \detokenize{#2}}}}}
+
+\begin{document}
+
+%% ----------------------------------------------------------------------
+%%    Portada
+%% ----------------------------------------------------------------------
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Large Visión por Ordenador I\par}
+    \vspace{1.5cm}
+    {\Huge\bfseries Proyecto Final\par}
+    \vspace{0.4cm}
+    {\LARGE \pend{Título del proyecto}\par}
+    \vspace{2.5cm}
+    {\large Javier Mochales López\\[2pt] Javier Martínez Berenguer\par}
+    \vfill
+    {\large 3º Ingeniería Matemática -- Curso 2026/27\\[2pt]
+     Universidad Pontificia Comillas, ICAI\\[2pt] \today\par}
+    \vspace{1cm}
+    \includegraphics[width=0.3\linewidth]{figures/logo-color.pdf}
+\end{titlepage}
+
+%% ----------------------------------------------------------------------
+\section{Calibración de la cámara}
+\label{sec:calibracion}
+%% ----------------------------------------------------------------------
+
+La cámara (webcam del portátil, $1280\times720$) se calibra \textbf{offline}, una sola vez y antes de ejecutar el sistema, con \texttt{src/calibration.py}, que sigue los pasos de la Práctica~2. Los parámetros se guardan en \texttt{data/calibration.npz} y el sistema los carga al arrancar.
+
+\textbf{Patrón y captura.} Tablero de ajedrez impreso de $8\times8$ casillas de 23~mm, es decir, $7\times7$ esquinas interiores (\texttt{pattern\_size = (7, 7)}). Las 24 imágenes se tomaron con \texttt{src/camera.py} (tecla \texttt{s}) a la misma resolución que usa el sistema, sujetando el tablero con distintas inclinaciones, distancias y posiciones, también cerca de los bordes de la imagen.
+
+\textbf{Detección y calibración.} Las esquinas se localizan con \texttt{cv2.findChessboardCorners()} y \texttt{cv2.cornerSubPix()} las refina sobre la imagen en gris con una ventana de $(5,5)$, menor que la distancia entre esquinas (en la Práctica~2 vimos que una ventana mayor empeora el error). El patrón se detecta en \textbf{21 de 24} imágenes (Figura~\ref{fig:calib_det}); en \texttt{calib\_13}, \texttt{calib\_22} y \texttt{calib\_23} falla por la inclinación extrema o el reflejo de la luz, y se descartan. \texttt{get\_chessboard\_points()} genera las coordenadas 3D de las esquinas ($z=0$, separadas 23~mm) y \texttt{cv2.calibrateCamera()} devuelve:
+\[
+K = \begin{pmatrix} 907.44 & 0 & 641.35\\ 0 & 907.32 & 309.93\\ 0 & 0 & 1 \end{pmatrix}
+\qquad \text{RMS} = \mathbf{1.82}\ \text{px}
+\]
+\[
+(k_1, k_2, p_1, p_2, k_3) = (-0.0297,\ 0.4755,\ -0.0197,\ -0.0045,\ -0.7565)
+\]
+La focal es igual en los dos ejes (píxeles cuadrados) y el punto principal está cerca del centro de la imagen $(640, 360)$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\linewidth]{figures/calib_detections.jpg}
+    \caption{Esquinas detectadas: de frente (\texttt{calib\_00}), girado (\texttt{calib\_11}) y muy inclinado (\texttt{calib\_05}, \texttt{calib\_16}).}
+    \label{fig:calib_det}
+\end{figure}
+
+\textbf{Error de calibración.} El RMS es mayor que el de la Práctica~2 (0.10--0.19~px con imágenes de $320\times240$, que equivaldrían a unos 0.4--0.7~px a nuestra resolución). La Figura~\ref{fig:calib_pareto} (derecha) muestra que el error se concentra en 7 imágenes ($>2$~px), las más inclinadas, en las que el folio se separa del cartón y se curva (\texttt{calib\_05} y \texttt{calib\_16} en la Figura~\ref{fig:calib_det}); con el tablero plano el error es de 0.6--1.0~px. Sin esas 7 imágenes el RMS baja a \textbf{1.07~px} y $K$ cambia poco ($f_x = 890$~px, un 2\,\% menos; $c = (668, 339)$), por lo que los parámetros son fiables. Se mantienen las 21 imágenes porque las inclinadas son las que fijan la focal.
+
+\textbf{Número de imágenes.} Como en la Práctica~2, se calibra con las $n$ primeras imágenes válidas (Figura~\ref{fig:calib_pareto}, izquierda). Las cinco primeras son de frente: dan un RMS bajo, pero una focal errónea (710--740~px), porque sin inclinación no se puede separar la focal de la distancia al tablero. Al añadir la primera imagen inclinada, $f_x$ salta a $\approx 920$~px y a partir de unas 13 imágenes varía menos de un 0.5\,\% (903--908~px). Por tanto, el RMS por sí solo no basta: hacen falta unas 13 imágenes \textbf{con inclinaciones variadas}; se han usado 21.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{figures/calib_pareto.png}
+    \caption{Izquierda: error RMS y focal $f_x$ frente al número de imágenes. Derecha: error de cada imagen; en rojo, las que superan 2~px.}
+    \label{fig:calib_pareto}
+\end{figure}
+
+\textbf{Corrección de la distorsión.} Al arrancar el sistema, \texttt{cv2.initUndistortRectifyMap()} calcula una sola vez los mapas de corrección a partir de $K$ y los coeficientes de distorsión; después, en cada frame solo se aplica \texttt{cv2.remap()}, lo que no penaliza la tasa de refresco. La distorsión de la webcam es pequeña: la corrección se nota sobre todo en los bordes de la imagen (Figura~\ref{fig:calib_undist}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\linewidth]{figures/calib_undistorted.jpg}
+    \caption{\texttt{calib\_00} original (izquierda) y sin distorsión (derecha).}
+    \label{fig:calib_undist}
+\end{figure}
+
+\end{document}

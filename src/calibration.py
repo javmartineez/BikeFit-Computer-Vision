@@ -5,13 +5,12 @@ import copy
 import os
 import glob
 
-# Rutas relativas a la carpeta del proyecto (funciona se ejecute desde donde se ejecute)
 PROJECT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 DATA_DIR = os.path.join(PROJECT_DIR, "data", "calibration")
 RESULTS_DIR = os.path.join(PROJECT_DIR, "results", "calibration")
 
 pattern_size = (7, 7)  # esquinas interiores (columnas, filas)
-square_size = 23       # lado de una casilla en mm (medir el tablero impreso)
+square_size = 23       # lado de una casilla en mm
 
 
 def load_images(filenames: List) -> List:

@@ -5,7 +5,6 @@ La sesión hace 3 tests seguidos, de STROKES_PER_TEST pedaladas cada uno:
   1. Altura del sillín     -> ángulo de rodilla en el punto muerto inferior (PMI)
   2. Retroceso del sillín  -> ángulo de la tibia con la vertical con la biela horizontal (regla KOPS)
   3. Posición del manillar -> ángulo del torso con la horizontal (perfil carretera)
-Uso directo (sin sistema de seguridad): python src/biomechanics.py
 Teclas: 'r' repite la sesión, 's' guarda una captura en results/, 'i' reidentifica las pegatinas, 'q'/ESC sale.
 """
 import os
@@ -252,7 +251,7 @@ class FitSession:
 
 # ================================ Programa =====================================================
 class BikeFit:
-    """Une detección, seguimiento, biela, sesión y dibujo. process() se llama una vez por frame."""
+    """Une detección, seguimiento, biela, sesión y dibujo."""
 
     def __init__(self):
         self.tracker = MarkerTracker()

@@ -1,9 +1,6 @@
-"""Prueba del detector de dedos en directo.
+"""Prueba del detector de dedos en directo y ajuste del rango HSV de la piel con barras.
 
-Pon la mano dentro del recuadro verde y ajusta los rangos HSV de la piel con las barras
-de la ventana 'Mascara' hasta que la mano salga blanca y el fondo negro.
 Teclas: 'q' o ESC sale y guarda el rango HSV en data/skin_hsv.npz.
-La próxima vez las barras empiezan con el último rango guardado.
 """
 import os
 
@@ -12,7 +9,6 @@ import numpy as np
 
 from camera import Camera, FPSCounter, draw_fps
 
-# Archivo con el rango HSV de la piel (relativo a la carpeta del proyecto, como en calibration.py)
 PROJECT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SKIN_FILE = os.path.join(PROJECT_DIR, "data", "skin_hsv.npz")
 
@@ -117,7 +113,7 @@ if __name__ == "__main__":
             mask = skin_mask(roi, lower, upper)
             n, cnt, valleys = count_fingers(mask)
 
-            # Dibujo: recuadro, contorno, envolvente y huecos (sobre el ROI, que es una vista del frame)
+            # Dibujo: recuadro, contorno, envolvente y huecos
             cv2.rectangle(frame, (x0, y0), (x1, y1), (0, 255, 0), 2)
             if cnt is not None:
                 cv2.drawContours(roi, [cnt], -1, (255, 0, 0), 2)
