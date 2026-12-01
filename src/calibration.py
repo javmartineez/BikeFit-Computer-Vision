@@ -10,7 +10,8 @@ DATA_DIR = os.path.join(PROJECT_DIR, "data", "calibration")
 RESULTS_DIR = os.path.join(PROJECT_DIR, "results", "calibration")
 
 pattern_size = (7, 7)  # esquinas interiores (columnas, filas)
-square_size = 23       # lado de una casilla en mm
+square_size = 25       # lado de una casilla en mm
+first_image = 24       # calib_00-calib_23 son de la primera calibración (folio curvado)
 
 
 def load_images(filenames: List) -> List:
@@ -32,7 +33,7 @@ def get_chessboard_points(chessboard_shape, dx, dy):
 
 if __name__ == "__main__":
     # 1. Carga de imágenes
-    imgs_path = sorted(glob.glob(os.path.join(DATA_DIR, "*.jpg")))
+    imgs_path = sorted(glob.glob(os.path.join(DATA_DIR, "*.jpg")))[first_image:]
     print(f"{len(imgs_path)} imágenes encontradas")
     imgs = load_images(imgs_path)
 

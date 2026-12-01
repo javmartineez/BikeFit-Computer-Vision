@@ -7,6 +7,7 @@
 \usepackage[margin=2.3cm]{geometry}
 \usepackage{graphicx}
 \usepackage{float}
+\usepackage{wrapfig}
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{caption}
@@ -26,10 +27,14 @@
 %% ----------------------------------------------------------------------
 % \pend{texto}: valor o frase pendiente, en rojo para que se vea al revisar.
 \newcommand{\pend}[1]{\textcolor{red}{[#1]}}
-% \figura{ancho}{ruta}: incluye la figura si existe; si no, dibuja un recuadro.
-\newcommand{\figura}[2]{%
-    \IfFileExists{#2}{\includegraphics[width=#1]{#2}}{%
-        \fbox{\parbox[c][0.25\textheight][c]{#1}{\centering\color{red}\ttfamily pendiente: \detokenize{#2}}}}}
+% \figura[alto/ancho]{ancho}{ruta}: incluye la figura si existe; si no, dibuja un recuadro rojo con
+% las proporciones de la figura (por defecto 0.56, 16:9) para que el número de páginas sea realista.
+\newlength{\figurah}
+\newcommand{\figura}[3][0.56]{%
+    \IfFileExists{#3}{\includegraphics[width=#2]{#3}}{%
+        \setlength{\figurah}{#2}\setlength{\figurah}{#1\figurah}%
+        {\setlength{\fboxsep}{0pt}\fbox{\parbox[c][\figurah][c]{#2}{\centering\color{red}\small\ttfamily
+         pendiente:\\ \detokenize{#3}}}}}}
 
 \begin{document}
 
@@ -60,28 +65,28 @@
 
 La cámara (webcam del portátil, $1280\times720$) se calibra \textbf{offline}, una sola vez y antes de ejecutar el sistema, con \texttt{src/calibration.py}, que sigue los pasos de la Práctica~2. Los parámetros se guardan en \texttt{data/calibration.npz} y el sistema los carga al arrancar.
 
-\textbf{Patrón y captura.} Tablero de ajedrez impreso de $8\times8$ casillas de 23~mm, es decir, $7\times7$ esquinas interiores (\texttt{pattern\_size = (7, 7)}). Las 24 imágenes se tomaron con \texttt{src/camera.py} (tecla \texttt{s}) a la misma resolución que usa el sistema, sujetando el tablero con distintas inclinaciones, distancias y posiciones, también cerca de los bordes de la imagen.
+\textbf{Patrón y captura.} Tablero de ajedrez impreso de $8\times8$ casillas de 25~mm, es decir, $7\times7$ esquinas interiores (\texttt{pattern\_size = (7, 7)}). En una primera calibración (\texttt{calib\_00}--\texttt{calib\_23}) el folio se separaba del cartón en las vistas inclinadas y se curvaba (RMS = 1.82~px), así que se repitió con el tablero sobre un soporte más rígido. Las 22 imágenes nuevas (\texttt{calib\_24}--\texttt{calib\_45}) se tomaron con \texttt{src/camera.py} a la misma resolución y con el mismo modo de captura que usa el sistema, con distintas inclinaciones, distancias y posiciones, también cerca de los bordes y las esquinas de la imagen.
 
-\textbf{Detección y calibración.} Las esquinas se localizan con \texttt{cv2.findChessboardCorners()} y \texttt{cv2.cornerSubPix()} las refina sobre la imagen en gris con una ventana de $(5,5)$, menor que la distancia entre esquinas (en la Práctica~2 vimos que una ventana mayor empeora el error). El patrón se detecta en \textbf{21 de 24} imágenes (Figura~\ref{fig:calib_det}); en \texttt{calib\_13}, \texttt{calib\_22} y \texttt{calib\_23} falla por la inclinación extrema o el reflejo de la luz, y se descartan. \texttt{get\_chessboard\_points()} genera las coordenadas 3D de las esquinas ($z=0$, separadas 23~mm) y \texttt{cv2.calibrateCamera()} devuelve:
+\textbf{Detección y calibración.} Las esquinas se localizan con \texttt{cv2.findChessboardCorners()} y \texttt{cv2.cornerSubPix()} las refina sobre la imagen en gris con una ventana de $(5,5)$, menor que la distancia entre esquinas (en la Práctica~2 vimos que una ventana mayor empeora el error). El patrón se detecta en las \textbf{22} imágenes (Figura~\ref{fig:calib_det}). \texttt{get\_chessboard\_points()} genera las coordenadas 3D de las esquinas ($z=0$, separadas 25~mm) y \texttt{cv2.calibrateCamera()} devuelve:
 \[
-K = \begin{pmatrix} 907.44 & 0 & 641.35\\ 0 & 907.32 & 309.93\\ 0 & 0 & 1 \end{pmatrix}
-\qquad \text{RMS} = \mathbf{1.82}\ \text{px}
+K = \begin{pmatrix} 869.47 & 0 & 667.60\\ 0 & 868.19 & 383.65\\ 0 & 0 & 1 \end{pmatrix}
+\qquad \text{RMS} = \mathbf{1.17}\ \text{px}
 \]
 \[
-(k_1, k_2, p_1, p_2, k_3) = (-0.0297,\ 0.4755,\ -0.0197,\ -0.0045,\ -0.7565)
+(k_1, k_2, p_1, p_2, k_3) = (-0.0070,\ -0.0142,\ 0.0197,\ 0.0021,\ -0.1299)
 \]
-La focal es igual en los dos ejes (píxeles cuadrados) y el punto principal está cerca del centro de la imagen $(640, 360)$.
+La focal es prácticamente igual en los dos ejes (píxeles cuadrados) y el punto principal está a unos 35~px del centro de la imagen $(640, 360)$.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.72\linewidth]{figures/calib_detections.jpg}
-    \caption{Esquinas detectadas: de frente (\texttt{calib\_00}), girado (\texttt{calib\_11}) y muy inclinado (\texttt{calib\_05}, \texttt{calib\_16}).}
+    \caption{Esquinas detectadas: de frente (\texttt{calib\_34}), girado (\texttt{calib\_41}), muy inclinado (\texttt{calib\_38}) y en una esquina de la imagen (\texttt{calib\_44}).}
     \label{fig:calib_det}
 \end{figure}
 
-\textbf{Error de calibración.} El RMS es mayor que el de la Práctica~2 (0.10--0.19~px con imágenes de $320\times240$, que equivaldrían a unos 0.4--0.7~px a nuestra resolución). La Figura~\ref{fig:calib_pareto} (derecha) muestra que el error se concentra en 7 imágenes ($>2$~px), las más inclinadas, en las que el folio se separa del cartón y se curva (\texttt{calib\_05} y \texttt{calib\_16} en la Figura~\ref{fig:calib_det}); con el tablero plano el error es de 0.6--1.0~px. Sin esas 7 imágenes el RMS baja a \textbf{1.07~px} y $K$ cambia poco ($f_x = 890$~px, un 2\,\% menos; $c = (668, 339)$), por lo que los parámetros son fiables. Se mantienen las 21 imágenes porque las inclinadas son las que fijan la focal.
+\textbf{Error de calibración.} El RMS es mayor que el de la Práctica~2 (0.10--0.19~px con imágenes de $320\times240$, que equivaldrían a unos 0.4--0.7~px a nuestra resolución), pero menor que el de la primera calibración. La Figura~\ref{fig:calib_pareto} (derecha) muestra que el error está repartido: todas las imágenes quedan entre 0.5 y 1.6~px salvo \texttt{calib\_26} (2.03~px). Los valores más altos aparecen en las vistas muy cercanas, en las que el tablero ocupa casi toda la imagen (\texttt{calib\_24}--\texttt{calib\_26}), y en las más inclinadas (\texttt{calib\_38}, \texttt{calib\_43}--\texttt{calib\_45}). Sin \texttt{calib\_26} el RMS baja a 1.11~px y $K$ apenas cambia ($f_x = 867$~px, un 0.3\,\% menos; $c = (669, 391)$), por lo que los parámetros son fiables y se mantienen las 22 imágenes.
 
-\textbf{Número de imágenes.} Como en la Práctica~2, se calibra con las $n$ primeras imágenes válidas (Figura~\ref{fig:calib_pareto}, izquierda). Las cinco primeras son de frente: dan un RMS bajo, pero una focal errónea (710--740~px), porque sin inclinación no se puede separar la focal de la distancia al tablero. Al añadir la primera imagen inclinada, $f_x$ salta a $\approx 920$~px y a partir de unas 13 imágenes varía menos de un 0.5\,\% (903--908~px). Por tanto, el RMS por sí solo no basta: hacen falta unas 13 imágenes \textbf{con inclinaciones variadas}; se han usado 21.
+\textbf{Número de imágenes.} Como en la Práctica~2, se calibra con las $n$ primeras imágenes (Figura~\ref{fig:calib_pareto}, izquierda). Las tres primeras son de frente y muy cerca, y con ellas la focal sale muy alta (1164~px): sin inclinación no se puede separar la focal de la distancia al tablero. Al añadir las primeras vistas inclinadas (\texttt{calib\_27} y \texttt{calib\_28}) baja a 904~px, y a partir de unas 10 imágenes se mantiene entre 869 y 878~px (un 1\,\%). El RMS, en cambio, tiene su mínimo con 12 imágenes (0.99~px) y después sube hasta 1.17~px al añadir las vistas más difíciles, sin que la focal cambie. Por tanto, el RMS por sí solo no indica cuántas imágenes hacen falta: lo importante es tener unas 10 \textbf{con inclinaciones variadas}; se han usado 22.
 
 \begin{figure}[H]
     \centering
@@ -90,13 +95,56 @@ La focal es igual en los dos ejes (píxeles cuadrados) y el punto principal est�
     \label{fig:calib_pareto}
 \end{figure}
 
-\textbf{Corrección de la distorsión.} Al arrancar el sistema, \texttt{cv2.initUndistortRectifyMap()} calcula una sola vez los mapas de corrección a partir de $K$ y los coeficientes de distorsión; después, en cada frame solo se aplica \texttt{cv2.remap()}, lo que no penaliza la tasa de refresco. La distorsión de la webcam es pequeña: la corrección se nota sobre todo en los bordes de la imagen (Figura~\ref{fig:calib_undist}).
+\textbf{Corrección de la distorsión.} Al arrancar el sistema, \texttt{cv2.initUndistortRectifyMap()} calcula una sola vez los mapas de corrección a partir de $K$ y los coeficientes de distorsión; después, en cada frame solo se aplica \texttt{cv2.remap()}, lo que no penaliza la tasa de refresco. La distorsión de la webcam es pequeña: la corrección es de menos de 10~px en la zona central de la imagen y de unos 15--30~px en los laterales (Figura~\ref{fig:calib_undist}). De hecho, la foto original casi no tiene distorsión (los bordes del tablero ya se ven rectos), por lo que en ella la corrección apenas se nota salvo por los bordes curvos de la imagen; la cuadrícula muestra mejor su efecto.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.72\linewidth]{figures/calib_undistorted.jpg}
-    \caption{\texttt{calib\_00} original (izquierda) y sin distorsión (derecha).}
+    \includegraphics[width=0.62\linewidth]{figures/calib_undistorted.jpg}
+    \caption{Original (izquierda) y sin distorsión (derecha). Arriba, \texttt{calib\_44}; abajo, el mismo mapa de corrección aplicado a una cuadrícula recta: las líneas se curvan hacia los bordes y los laterales se desplazan.}
     \label{fig:calib_undist}
+\end{figure}
+
+%% ----------------------------------------------------------------------
+\section{Sistema de seguridad}
+\label{sec:seguridad}
+%% ----------------------------------------------------------------------
+
+El sistema arranca bloqueado y se desbloquea con una contraseña de gestos: el número de dedos levantados, en el orden 4--3--2--1 (\texttt{PASSWORD}). La mano se enseña dentro de un recuadro fijo de $400\times400$~px (\texttt{ROI}); analizar solo esa zona evita que la cara o el otro brazo se confundan con la mano y reduce el cálculo. La imagen se muestra en espejo (\texttt{cv2.flip()}) para que mover la mano resulte natural. El detector está en \texttt{src/fingers\_test.py} y el decodificador en \texttt{src/security.py}.
+
+\textbf{Segmentación de la piel.} \texttt{skin\_mask()} suaviza el recuadro con \texttt{cv2.GaussianBlur()} ($5\times5$), lo pasa a HSV y aplica \texttt{cv2.inRange()} (Práctica~1); después, dos erosiones y dos dilataciones con un kernel de $3\times3$ eliminan los puntos sueltos sin cambiar el tamaño de la mano (Práctica~3). El rango se ajusta en directo con barras, como \texttt{get\_hsv\_color\_ranges()} de la Práctica~1 (Figura~\ref{fig:sec_hsv}a), y se guarda en \texttt{data/skin\_hsv.npz}: $H\in[0,37]$, $S\in[18,110]$, $V\in[124,255]$. 
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[c]{0.29\linewidth}
+        \centering
+        \figura[1.2]{\linewidth}{figures/sec_fingers_test.jpg}\\[2pt]{\small (a)}
+    \end{minipage}\hfill
+    \begin{minipage}[c]{0.68\linewidth}
+        \centering
+        \figura[0.6]{\linewidth}{figures/sec_hsv.png}\\[2pt]{\small (b)}
+    \end{minipage}
+    \caption{(a) Ajuste del rango de la piel con las barras de \texttt{fingers\_test.py}. (b) Máscara de la mano abierta variando $V_{\min}$ (arriba) y $H_{\max}$ (abajo) con el resto del rango fijo; debajo de cada valor, los dedos que se cuentan y, en negrita, el valor elegido.}
+    \label{fig:sec_hsv}
+\end{figure}
+
+\textbf{Conteo de dedos.} \texttt{cv2.findContours()} extrae los contornos de la máscara y \texttt{count\_fingers()} se queda con el más grande; si su área no llega a \texttt{MIN\_AREA} = 5000~px, no hay mano (la mano ocupa \pend{x}~px y las manchas sueltas, menos de \pend{y}~px). \texttt{cv2.convexHull()} y \texttt{cv2.convexityDefects()} dan los huecos entre el contorno y su envolvente convexa: cada hueco más profundo que \texttt{MIN\_DEPTH} = 25~px y con un ángulo en el fondo menor que \texttt{MAX\_ANGLE} = 90° (teorema del coseno con sus tres puntos) es un valle entre dos dedos, y los dedos son los valles más uno. Sin valles, la solidez (área del contorno entre área de la envolvente) distingue el puño ($>0.85$: 0 dedos) de un solo dedo (1). La primera fila de la Figura~\ref{fig:sec_conteo} muestra la secuencia de transformaciones de la imagen y el resultado con cada gesto.
+
+\textbf{Elección de parámetros.} En la segunda fila de la Figura~\ref{fig:sec_conteo} se varía un parámetro con el resto fijo, sobre la mano abierta. Con \texttt{MIN\_DEPTH} pequeño cuentan como valles los pliegues del contorno y sobran dedos; con uno grande se pierden los valles menos profundos y faltan. Con \texttt{MAX\_ANGLE} pequeño se pierde el valle del pulgar, que es el más abierto, y con uno grande entra el hueco de la muñeca y sobra un dedo. La solidez del puño es \pend{x} frente a \pend{y} con un dedo, así que el umbral 0.85 queda entre ambos. \pend{revisar con las fotos definitivas}
+
+\begin{figure}[H]
+    \centering
+    \figura[0.34]{\linewidth}{figures/sec_conteo.jpg}
+    \caption{Arriba: secuencia de transformaciones con la mano abierta (recuadro, máscara de \texttt{inRange}, máscara tras la morfología, y contorno con la envolvente en amarillo y los valles en rojo) y resultado con el resto de gestos. Abajo: se varía \texttt{MIN\_DEPTH} (izquierda) y \texttt{MAX\_ANGLE} (derecha) con el resto fijo; en negrita, el valor elegido.}
+    \label{fig:sec_conteo}
+\end{figure}
+
+\textbf{Decodificador de la secuencia.} \texttt{SequenceDecoder.update()} recibe el número de dedos de cada frame y registra un gesto cuando se mantiene \texttt{STABLE\_FRAMES} = 10 frames seguidos (0.33~s a 30~FPS), lo que descarta los conteos erróneos mientras la mano cambia de gesto; con 30 frames (1~s), introducir la clave tardaría el triple. Para repetir un número hay que sacar la mano antes, y el puño (0 dedos) borra lo introducido. La secuencia solo se compara con la contraseña cuando está completa, para no revelar qué gesto falla. En pantalla, la clave aparece oculta (un \texttt{*} por gesto registrado) y una barra bajo el recuadro indica el progreso del gesto actual (Figura~\ref{fig:sec_interfaz}). En la demo, \pend{secuencia incorrecta del vídeo nuevo} da ERROR y 4--3--2--1 desbloquea el sistema \pend{en unos x~s}.
+
+\begin{figure}[H]
+    \centering
+    \figura[0.183]{\linewidth}{figures/sec_interfaz.jpg}
+    \caption{Interfaz del desbloqueo en la demo: registrando un gesto (la barra indica cuánto falta), ERROR tras una secuencia incorrecta y DESBLOQUEADO tras 4--3--2--1. \pend{regenerar con el vídeo nuevo}}
+    \label{fig:sec_interfaz}
 \end{figure}
 
 \end{document}

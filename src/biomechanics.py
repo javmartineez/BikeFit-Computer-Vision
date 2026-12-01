@@ -21,10 +21,10 @@ CALIB_FILE = os.path.join(PROJECT_DIR, "data", "calibration.npz")
 RESULTS_DIR = os.path.join(PROJECT_DIR, "results")
 
 # ---- Detección (valores ajustados con markers_test.py) ----------------------------------------
-# Pegatinas rojo coral: medidas H 4-9, S 124-164, V 235-255. La piel queda fuera por el tono (H ~16-18).
-MARKER_LOWER = np.array([175, 110, 200])   # como HMin > HMax, H va de 175 a 179 y de 0 a 12
-MARKER_UPPER = np.array([12, 190, 255])
-MIN_AREA = 200       # área mínima (px) de una pegatina (miden ~500-900 px a la distancia de la prueba)
+# Rango reajustado el 01/12 con markers_test.py. La piel queda fuera por el tono (H ~16-18).
+MARKER_LOWER = np.array([150, 60, 100])   # rosa magenta; S baja para incluir el brillo
+MARKER_UPPER = np.array([179, 255, 255])
+MIN_AREA = 30       # área mínima (px) de una pegatina (miden ~500-900 px a la distancia de la prueba)
 
 # ---- Seguimiento ------------------------------------------------------------------------------
 MAX_DIST = 150       # distancia máxima (px) entre la predicción de Kalman y la detección

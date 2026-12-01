@@ -1,6 +1,6 @@
 """Programa principal: cámara -> corrección de distorsión -> seguridad (dedos) -> bike-fit, con FPS en pantalla.
 
-1. BLOQUEADO: enseña la contraseña de dedos (1-2-3) dentro del recuadro, de uno en uno.
+1. BLOQUEADO: enseña la contraseña de dedos (4-3-2-1) dentro del recuadro, de uno en uno.
 2. DESBLOQUEADO: tras UNLOCK_DELAY segundos empieza la sesión de bike-fit (súbete a la bici y pedalea).
 Teclas:
   - Seguridad: 'r' borra la secuencia.

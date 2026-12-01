@@ -1,21 +1,24 @@
 """Prueba del detector de dedos en directo y ajuste del rango HSV de la piel con barras.
 
-Teclas: 'q' o ESC sale y guarda el rango HSV en data/skin_hsv.npz.
+Teclas: 's' guarda el frame sin dibujos en data/security/gesto_<n>.jpg (fotos para el informe),
+        'q' o ESC sale y guarda el rango HSV en data/skin_hsv.npz.
 """
 import os
 
 import cv2
 import numpy as np
 
-from camera import Camera, FPSCounter, draw_fps
+from camera import Camera, FPSCounter, draw_fps, save_image
 
 PROJECT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SKIN_FILE = os.path.join(PROJECT_DIR, "data", "skin_hsv.npz")
+PHOTO_DIR = os.path.join(PROJECT_DIR, "data", "security")
 
 # Recuadro donde se analiza la mano (x0, y0, x1, y1) sobre el frame de 1280x720
 ROI = (800, 150, 1200, 550)
 MIN_AREA = 5000      # área mínima (px) para considerar que hay una mano
 MIN_DEPTH = 25       # profundidad mínima (px) de un hueco para contarlo como hueco entre dedos
+MAX_ANGLE = 90       # ángulo máximo (grados) en el fondo de un hueco entre dos dedos
 SOLIDITY_FIST = 0.85 # sin huecos: área contorno / área envolvente > esto -> puño (0), si no -> 1 dedo
 
 
@@ -84,7 +87,7 @@ def count_fingers(mask):
             b = np.linalg.norm(far - start)
             c = np.linalg.norm(far - end)
             angle = np.degrees(np.arccos((b ** 2 + c ** 2 - a ** 2) / (2 * b * c + 1e-6)))
-            if d / 256 > MIN_DEPTH and angle < 90:   # d viene en px * 256
+            if d / 256 > MIN_DEPTH and angle < MAX_ANGLE:   # d viene en px * 256
                 valleys.append(tuple(far))
 
     if len(valleys) > 0:
@@ -107,6 +110,7 @@ if __name__ == "__main__":
             if frame is None:
                 break
             frame = cv2.flip(frame, 1)  # efecto espejo: más natural para hacer gestos
+            clean = frame.copy()        # sin dibujos, para guardarlo con 's'
             roi = frame[y0:y1, x0:x1]
 
             lower, upper = read_trackbars('Mascara')
@@ -129,6 +133,10 @@ if __name__ == "__main__":
             key = cv2.waitKey(1) & 0xFF
             if key in (ord('q'), 27):
                 break
+            if key == ord('s'):
+                path = os.path.join(PHOTO_DIR, f"gesto_{n}.jpg" if n >= 0 else "sin_mano.jpg")
+                save_image(path, clean)
+                print("Guardado", path)
 
     save_skin_range(lower, upper)
     print("Rango HSV guardado en data/skin_hsv.npz:", lower, upper)

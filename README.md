@@ -3,7 +3,7 @@
 Sistema de visión clásica (sin deep learning) que funciona en tiempo real con la webcam del portátil:
 
 1. **Sistema de seguridad**: el programa arranca bloqueado y solo se desbloquea al enseñar a la cámara una
-   contraseña de gestos (número de dedos **1 → 2 → 3**).
+   contraseña de gestos (número de dedos **4 → 3 → 2 → 1**).
 2. **Bike-fit**: una vez desbloqueado, sigue 4 pegatinas rojas colocadas en el cuerpo del ciclista
    (hombro, cadera, rodilla y tobillo) mientras pedalea en un rodillo, calcula los ángulos articulares
    y hace una sesión guiada que recomienda cómo ajustar el sillín y el manillar.
@@ -39,17 +39,17 @@ Cámara ──► Corrección de ───┤
 ## Módulos
 
 ### 1. Calibración de la cámara (`src/calibration.py`)
-Calibración offline con un tablero de ajedrez de 7x7 esquinas interiores (casillas de 23 mm), siguiendo la
+Calibración offline con un tablero de ajedrez de 7x7 esquinas interiores (casillas de 25 mm), siguiendo la
 Práctica 2: `findChessboardCorners` → `cornerSubPix` → `calibrateCamera`. Los parámetros intrínsecos y los
 coeficientes de distorsión se guardan en `data/calibration.npz`, y el programa principal corrige la
 distorsión de cada frame (`initUndistortRectifyMap` una vez + `remap` por frame).
 
 | Parámetro | Valor |
 |---|---|
-| fx, fy | 907.4, 907.3 px |
-| cx, cy | 641.4, 309.9 px |
-| Error RMS de reproyección | 1.82 px |
-| Imágenes válidas | 21 / 24 |
+| fx, fy | 869.5, 868.2 px |
+| cx, cy | 667.6, 383.6 px |
+| Error RMS de reproyección | 1.17 px |
+| Imágenes válidas | 22 / 22 |
 
 ### 2. Sistema de seguridad (`src/fingers_test.py`, `src/security.py`)
 - **Detector**: dentro de un recuadro fijo se segmenta la piel en HSV (`inRange`), se limpia la máscara con
@@ -113,7 +113,8 @@ pip install opencv-python==4.8.0.76 numpy==1.26.4
 Todos los scripts se ejecutan desde la raíz del repositorio.
 
 1. **Fotos de calibración**: `python src/camera.py` y pulsa `s` para guardar cada foto del tablero en
-   `data/calibration/` (unas 20–25, en distintas posiciones e inclinaciones).
+   `data/calibration/` (unas 20–25, en distintas posiciones e inclinaciones). `calibration.py` usa las fotos
+   a partir de `calib_24` (`first_image`); las anteriores son de la primera calibración.
 2. **Calibración**: `python src/calibration.py` → imprime los parámetros y el RMS y guarda
    `data/calibration.npz`.
 3. **Rango de la piel**: `python src/fingers_test.py`, ajusta las barras hasta que solo se vea la mano y sal
@@ -121,7 +122,7 @@ Todos los scripts se ejecutan desde la raíz del repositorio.
 4. **Rango de las pegatinas** (si cambia la iluminación): `python src/markers_test.py` y copia los valores
    en `MARKER_LOWER` / `MARKER_UPPER` de `biomechanics.py`.
 5. **Programa principal**: `python src/main.py`.
-   - Enseña 1, 2 y 3 dedos dentro del recuadro (la imagen va en espejo).
+   - Enseña 4, 3, 2 y 1 dedos dentro del recuadro, de uno en uno (la imagen va en espejo).
    - Al desbloquear, súbete a la bici con las pegatinas puestas, de lado a la cámara, y pedalea a ritmo suave.
 
 ### Teclas de `main.py`
