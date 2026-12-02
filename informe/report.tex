@@ -7,7 +7,6 @@
 \usepackage[margin=2.3cm]{geometry}
 \usepackage{graphicx}
 \usepackage{float}
-\usepackage{wrapfig}
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{caption}
@@ -15,12 +14,30 @@
 \usepackage{xcolor}
 \usepackage{listings}
 \usepackage{parskip}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{3.5ex plus 1ex minus .2ex}{1.6ex}
+\titlespacing*{\subsection}{0pt}{2.8ex plus .8ex minus .2ex}{1.1ex}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
 \usepackage[hidelinks]{hyperref}
 
-\captionsetup{font=small,labelfont=bf}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
 \setlength{\emergencystretch}{2em}
 \lstset{language=Python, basicstyle=\ttfamily\small, backgroundcolor=\color{gray!10},
         columns=fullflexible, keepspaces=true, breaklines=true, frame=none}
+
+% Colores de la sesión de bike-fit: los de la interfaz (ui.py) y los de cada test en track_sesion.png
+\definecolor{fitgreen}{RGB}{60,170,80}
+\definecolor{fitorange}{RGB}{230,140,20}
+\definecolor{fitred}{RGB}{225,70,70}
+\definecolor{test1}{HTML}{1F77B4}
+\definecolor{test2}{HTML}{9467BD}
+\definecolor{test3}{HTML}{17BECF}
+\newcommand{\testnum}[2]{{\setlength{\fboxsep}{1.5pt}\colorbox{#1}{\textcolor{white}{\textbf{#2}}}}}
 
 %% ----------------------------------------------------------------------
 %%    Utilidades provisionales (borrar al terminar el informe)
@@ -46,105 +63,232 @@
     \vspace*{2cm}
     {\Large Visión por Ordenador I\par}
     \vspace{1.5cm}
-    {\Huge\bfseries Proyecto Final\par}
+    {\Huge\bfseries BikeFit Computer Vision\par}
     \vspace{0.4cm}
-    {\LARGE \pend{Título del proyecto}\par}
+    {\LARGE Proyecto Final\par}
     \vspace{2.5cm}
     {\large Javier Mochales López\\[2pt] Javier Martínez Berenguer\par}
     \vfill
-    {\large 3º Ingeniería Matemática -- Curso 2026/27\\[2pt]
+    {\large 3º Ingeniería Matemática e Inteligencia Artificial -- Curso 2026/27\\[2pt]
      Universidad Pontificia Comillas, ICAI\\[2pt] \today\par}
     \vspace{1cm}
     \includegraphics[width=0.3\linewidth]{figures/logo-color.pdf}
 \end{titlepage}
 
 %% ----------------------------------------------------------------------
-\section{Calibración de la cámara}
-\label{sec:calibracion}
+\section{Introducción}
+\label{sec:intro}
 %% ----------------------------------------------------------------------
 
-La cámara (webcam del portátil, $1280\times720$) se calibra \textbf{offline}, una sola vez y antes de ejecutar el sistema, con \texttt{src/calibration.py}, que sigue los pasos de la Práctica~2. Los parámetros se guardan en \texttt{data/calibration.npz} y el sistema los carga al arrancar.
+Una mala posición sobre la bici resta potencia y, con los kilómetros, acaba en lesiones de rodilla o espalda~\cite{guias}. Corregirla suele exigir un estudio biomecánico (\textit{bike-fit}) en un centro especializado. BikeFit Computer Vision~\cite{repo} lo lleva a casa: basta con una webcam, un rodillo y cuatro pegatinas.
 
-\textbf{Patrón y captura.} Tablero de ajedrez impreso de $8\times8$ casillas de 25~mm, es decir, $7\times7$ esquinas interiores (\texttt{pattern\_size = (7, 7)}). En una primera calibración (\texttt{calib\_00}--\texttt{calib\_23}) el folio se separaba del cartón en las vistas inclinadas y se curvaba (RMS = 1.82~px), así que se repitió con el tablero sobre un soporte más rígido. Las 22 imágenes nuevas (\texttt{calib\_24}--\texttt{calib\_45}) se tomaron con \texttt{src/camera.py} a la misma resolución y con el mismo modo de captura que usa el sistema, con distintas inclinaciones, distancias y posiciones, también cerca de los bordes y las esquinas de la imagen.
+El sistema tiene dos bloques. El primero es de seguridad. Arranca bloqueado y solo se abre con una contraseña de gestos, el número de dedos levantados en el orden 4--3--2--1. El segundo es el \textit{bike-fit}. El ciclista lleva pegatinas en el hombro, la cadera, la rodilla y el tobillo, y pedalea de lado a la cámara. El sistema las sigue, mide los ángulos de sus articulaciones en el momento justo de cada pedalada y le guía en tres tests. Al final le dice cómo ajustar el sillín y el manillar.
 
-\textbf{Detección y calibración.} Las esquinas se localizan con \texttt{cv2.findChessboardCorners()} y \texttt{cv2.cornerSubPix()} las refina sobre la imagen en gris con una ventana de $(5,5)$, menor que la distancia entre esquinas (en la Práctica~2 vimos que una ventana mayor empeora el error). El patrón se detecta en las \textbf{22} imágenes (Figura~\ref{fig:calib_det}). \texttt{get\_chessboard\_points()} genera las coordenadas 3D de las esquinas ($z=0$, separadas 25~mm) y \texttt{cv2.calibrateCamera()} devuelve:
+Todo funciona en tiempo real con OpenCV~\cite{opencv} y las técnicas de visión clásica de las Prácticas 1--5~\cite{practicas}, sin aprendizaje profundo. Las medidas son en 2D, con la cámara fija de lado.
+
+%% ----------------------------------------------------------------------
+\section{Metodología}
+\label{sec:metodologia}
+%% ----------------------------------------------------------------------
+
+\subsection{Calibración de la cámara}
+\label{sec:calibracion}
+
+La webcam ($1280\times720$) se calibra \textbf{offline}, una sola vez, con \texttt{src/calibration.py}, que sigue los pasos de la Práctica~2. Se usan 22 fotos de un tablero de $7\times7$ esquinas interiores y casillas de 25~mm, sobre un soporte rígido para que no se curve, tomadas en el mismo modo de captura que el sistema y con inclinaciones, distancias y posiciones variadas (Figura~\ref{fig:calib}). \texttt{cv2.findChessboardCorners()} y \texttt{cv2.cornerSubPix()} localizan las esquinas en todas ellas y \texttt{cv2.calibrateCamera()}, que implementa el método de Zhang~\cite{zhang}, devuelve:
 \[
+\setlength{\arraycolsep}{3pt}
 K = \begin{pmatrix} 869.47 & 0 & 667.60\\ 0 & 868.19 & 383.65\\ 0 & 0 & 1 \end{pmatrix}
-\qquad \text{RMS} = \mathbf{1.17}\ \text{px}
+\quad
+\begin{array}{l}
+(k_1, k_2, p_1, p_2, k_3) = (-0.0070, -0.0142, 0.0197, 0.0021, -0.1299)\\[4pt]
+\text{RMS} = \mathbf{1.17}\ \text{px}
+\end{array}
 \]
-\[
-(k_1, k_2, p_1, p_2, k_3) = (-0.0070,\ -0.0142,\ 0.0197,\ 0.0021,\ -0.1299)
-\]
-La focal es prácticamente igual en los dos ejes (píxeles cuadrados) y el punto principal está a unos 35~px del centro de la imagen $(640, 360)$.
+La focal es casi igual en los dos ejes (píxeles cuadrados) y el punto principal está cerca del centro de la imagen. El RMS es mayor que en la Práctica~2 porque las imágenes son mucho más grandes, y el mismo error medido en píxeles crece con la resolución. Está repartido entre todas las imágenes y quitar la peor apenas cambia $K$ (Figura~\ref{fig:calib_pareto}, derecha).
+
+Con solo vistas frontales la focal sale muy alta, porque sin inclinación no se puede separar la focal de la distancia al tablero. A partir de unas 10 imágenes con inclinaciones variadas, la focal apenas cambia (izquierda). El RMS, en cambio, sube con las vistas más difíciles, así que no indica por sí solo cuántas hacen falta.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.72\linewidth]{figures/calib_detections.jpg}
-    \caption{Esquinas detectadas: de frente (\texttt{calib\_34}), girado (\texttt{calib\_41}), muy inclinado (\texttt{calib\_38}) y en una esquina de la imagen (\texttt{calib\_44}).}
-    \label{fig:calib_det}
+    \includegraphics[width=0.9\linewidth]{figures/calib_detections.jpg}
+    \caption{Esquinas detectadas con el tablero de frente, girado, muy inclinado y en un borde.}
+    \label{fig:calib}
 \end{figure}
 
-\textbf{Error de calibración.} El RMS es mayor que el de la Práctica~2 (0.10--0.19~px con imágenes de $320\times240$, que equivaldrían a unos 0.4--0.7~px a nuestra resolución), pero menor que el de la primera calibración. La Figura~\ref{fig:calib_pareto} (derecha) muestra que el error está repartido: todas las imágenes quedan entre 0.5 y 1.6~px salvo \texttt{calib\_26} (2.03~px). Los valores más altos aparecen en las vistas muy cercanas, en las que el tablero ocupa casi toda la imagen (\texttt{calib\_24}--\texttt{calib\_26}), y en las más inclinadas (\texttt{calib\_38}, \texttt{calib\_43}--\texttt{calib\_45}). Sin \texttt{calib\_26} el RMS baja a 1.11~px y $K$ apenas cambia ($f_x = 867$~px, un 0.3\,\% menos; $c = (669, 391)$), por lo que los parámetros son fiables y se mantienen las 22 imágenes.
-
-\textbf{Número de imágenes.} Como en la Práctica~2, se calibra con las $n$ primeras imágenes (Figura~\ref{fig:calib_pareto}, izquierda). Las tres primeras son de frente y muy cerca, y con ellas la focal sale muy alta (1164~px): sin inclinación no se puede separar la focal de la distancia al tablero. Al añadir las primeras vistas inclinadas (\texttt{calib\_27} y \texttt{calib\_28}) baja a 904~px, y a partir de unas 10 imágenes se mantiene entre 869 y 878~px (un 1\,\%). El RMS, en cambio, tiene su mínimo con 12 imágenes (0.99~px) y después sube hasta 1.17~px al añadir las vistas más difíciles, sin que la focal cambie. Por tanto, el RMS por sí solo no indica cuántas imágenes hacen falta: lo importante es tener unas 10 \textbf{con inclinaciones variadas}; se han usado 22.
-
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/calib_pareto.png}
-    \caption{Izquierda: error RMS y focal $f_x$ frente al número de imágenes. Derecha: error de cada imagen; en rojo, las que superan 2~px.}
+    \includegraphics[width=0.85\linewidth]{figures/calib_pareto.png}
+    \caption{Izquierda: error RMS y focal $f_x$ frente al número de imágenes. Derecha: error de cada imagen.}
     \label{fig:calib_pareto}
 \end{figure}
 
-\textbf{Corrección de la distorsión.} Al arrancar el sistema, \texttt{cv2.initUndistortRectifyMap()} calcula una sola vez los mapas de corrección a partir de $K$ y los coeficientes de distorsión; después, en cada frame solo se aplica \texttt{cv2.remap()}, lo que no penaliza la tasa de refresco. La distorsión de la webcam es pequeña: la corrección es de menos de 10~px en la zona central de la imagen y de unos 15--30~px en los laterales (Figura~\ref{fig:calib_undist}). De hecho, la foto original casi no tiene distorsión (los bordes del tablero ya se ven rectos), por lo que en ella la corrección apenas se nota salvo por los bordes curvos de la imagen; la cuadrícula muestra mejor su efecto.
+Al arrancar el sistema, \texttt{cv2.initUndistortRectifyMap()} calcula una sola vez los mapas de corrección y en cada frame solo se aplica \texttt{cv2.remap()}, que no penaliza la tasa de refresco. La distorsión de la webcam es pequeña y crece hacia los bordes.
 
-\begin{figure}[H]
+\subsection{Diagrama de bloques del sistema}
+\label{sec:bloques}
+
+\texttt{src/main.py} lee cada frame de la cámara, le corrige la distorsión y lo pasa a uno de los dos bloques según el estado (Figura~\ref{fig:bloques}). Mientras el sistema está bloqueado solo se analiza la mano. Cuando el decodificador reconoce la contraseña, pasa al bike-fit, y la tecla \texttt{l} lo vuelve a bloquear. Cada bloque dibuja su interfaz sobre el frame, que se muestra con los FPS.
+
+\begin{figure}[!htb]
     \centering
-    \includegraphics[width=0.62\linewidth]{figures/calib_undistorted.jpg}
-    \caption{Original (izquierda) y sin distorsión (derecha). Arriba, \texttt{calib\_44}; abajo, el mismo mapa de corrección aplicado a una cuadrícula recta: las líneas se curvan hacia los bordes y los laterales se desplazan.}
-    \label{fig:calib_undist}
+    \begin{tikzpicture}[font=\scriptsize, >={Stealth[length=4pt]},
+        box/.style={draw, rounded corners=2pt, align=center, text width=2.1cm, minimum height=0.95cm, inner sep=2pt},
+        io/.style={box, fill=gray!12, text width=2.3cm}, sec/.style={box, fill=fitorange!18},
+        fit/.style={box, fill=test1!14}, line/.style={->, semithick}]
+        \node[io] (cam) at (0, 1.35) {Cámara\\$1280\times720$};
+        \node[io] (corr) at (0, 0) {Corrección de la\\distorsión (\texttt{remap})};
+        \node[io, dashed] (cal) at (0, -1.35) {Calibración offline:\\$K$ y distorsión};
+        \node[sec] (s1) at (3.6, 1.35) {Espejo y recuadro de la mano};
+        \node[sec] (s2) at (6.2, 1.35) {Piel: HSV, \texttt{inRange} y morfología};
+        \node[sec] (s3) at (8.8, 1.35) {Dedos: contorno y defectos de convexidad};
+        \node[sec] (s4) at (11.4, 1.35) {Decodificador: gesto estable y contraseña};
+        \node[fit] (b1) at (3.6, -1.35) {Pegatinas: HSV, \texttt{inRange} y morfología};
+        \node[fit] (b2) at (6.2, -1.35) {Identificación y filtro de Kalman};
+        \node[fit] (b3) at (8.8, -1.35) {Ángulos y biela: fase y pedaladas};
+        \node[fit] (b4) at (11.4, -1.35) {Sesión guiada: 3 tests y consejos};
+        \node[io, text width=1.9cm] (out) at (13.85, 0) {Interfaz y FPS (\texttt{imshow})};
+        \node[circle, fill, inner sep=1.3pt] (sw) at (1.75, 0) {};
+        \draw[line] (cam) -- (corr);
+        \draw[line, dashed] (cal) -- (corr);
+        \draw[semithick] (corr) -- (sw);
+        \draw[line] (sw) -- node[right, pos=0.4] {bloqueado} (sw |- s1) -- (s1);
+        \draw[line] (sw) -- node[right, pos=0.4] {desbloqueado} (sw |- b1) -- (b1);
+        \foreach \a/\b in {s1/s2, s2/s3, s3/s4, b1/b2, b2/b3, b3/b4} \draw[line] (\a) -- (\b);
+        \draw[line] (s4) -| (out);
+        \draw[line] (b4) -| (out);
+        \draw[line, dashed] (s4.south) |- node[pos=0.75, above] {la contraseña correcta desbloquea} (sw);
+    \end{tikzpicture}
+    \caption{Diagrama de bloques. En naranja, el sistema de seguridad y, en azul, el bike-fit.}
+    \label{fig:bloques}
 \end{figure}
 
-%% ----------------------------------------------------------------------
-\section{Sistema de seguridad}
+\subsection{Secuencia de transformación de la imagen}
+\label{sec:secuencia}
+
+Los dos bloques extraen la información de la imagen con la misma secuencia (Figura~\ref{fig:secuencia}):
+\begin{enumerate}[nosep, leftmargin=*]
+    \item Corrección de la distorsión con los mapas de la calibración. En el bloque de seguridad, además, la imagen se pone en espejo (\texttt{cv2.flip()}) y se recorta el recuadro de la mano, para que la cara o el otro brazo no se confundan con ella.
+    \item Suavizado con \texttt{cv2.GaussianBlur()}, que reduce el ruido del sensor.
+    \item Paso a HSV con \texttt{cv2.cvtColor()}. En HSV, el tono (H) separa el color de la iluminación (V) mejor que en BGR.
+    \item Máscara binaria con \texttt{cv2.inRange()}, que deja los píxeles dentro del rango de color (Práctica~1).
+    \item Erosión y dilatación (Práctica~3). La apertura quita los puntos sueltos y, en las pegatinas, un cierre rellena la muesca que deja el brillo.
+    \item Contornos con \texttt{cv2.findContours()}. De ellos, cada bloque saca los dedos levantados o el centro y la caja de cada pegatina.
+\end{enumerate}
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=\linewidth]{figures/secuencia.jpg}
+    \caption{Secuencia de transformaciones de la mano (izquierda) y de la pegatina de la cadera (derecha, ampliada). En la mano, la envolvente va en amarillo y los valles en rojo.}
+    \label{fig:secuencia}
+\end{figure}
+
+\subsection{Sistema de seguridad}
 \label{sec:seguridad}
-%% ----------------------------------------------------------------------
 
-El sistema arranca bloqueado y se desbloquea con una contraseña de gestos: el número de dedos levantados, en el orden 4--3--2--1 (\texttt{PASSWORD}). La mano se enseña dentro de un recuadro fijo de $400\times400$~px (\texttt{ROI}); analizar solo esa zona evita que la cara o el otro brazo se confundan con la mano y reduce el cálculo. La imagen se muestra en espejo (\texttt{cv2.flip()}) para que mover la mano resulte natural. El detector está en \texttt{src/fingers\_test.py} y el decodificador en \texttt{src/security.py}.
+\textbf{Detección de patrones.} Los patrones son gestos de la mano, en concreto el número de dedos levantados, de 0 (puño) a 5. El rango de la piel depende de la luz, así que se ajusta en directo con barras, como en la Práctica~1. Con $S_{\min}$ bajo entra el fondo y con uno alto la mano se rompe (Figura~\ref{fig:sec_conteo}, arriba a la izquierda). \texttt{count\_fingers()} se queda con el contorno mayor. Si su área no llega a \texttt{MIN\_AREA} = 5000~px, no hay mano. Este umbral queda muy por debajo de la mano, incluso cerrada, y muy por encima de las manchas sueltas.
 
-\textbf{Segmentación de la piel.} \texttt{skin\_mask()} suaviza el recuadro con \texttt{cv2.GaussianBlur()} ($5\times5$), lo pasa a HSV y aplica \texttt{cv2.inRange()} (Práctica~1); después, dos erosiones y dos dilataciones con un kernel de $3\times3$ eliminan los puntos sueltos sin cambiar el tamaño de la mano (Práctica~3). El rango se ajusta en directo con barras, como \texttt{get\_hsv\_color\_ranges()} de la Práctica~1 (Figura~\ref{fig:sec_hsv}a), y se guarda en \texttt{data/skin\_hsv.npz}: $H\in[0,37]$, $S\in[18,110]$, $V\in[124,255]$. 
+\texttt{cv2.convexHull()} y \texttt{cv2.convexityDefects()} dan los huecos entre el contorno y su envolvente convexa. Los valles entre dedos son profundos y estrechos, mientras que el resto de huecos (pliegues del contorno, el pulgar doblado) son poco profundos o muy abiertos. Por eso, cada hueco más profundo que \texttt{MIN\_DEPTH} = 25~px y con un ángulo en el fondo menor que \texttt{MAX\_ANGLE} = 90° cuenta como valle, y los dedos son los valles más uno. Si no hay valles, la mano es un puño o un solo dedo. Para distinguirlos se usa la solidez, que es la proporción de la envolvente que ocupa el contorno. El puño casi la llena, mientras que un dedo levantado deja huecos a sus lados, así que con una solidez mayor que 0.85 se cuenta como puño.
 
-\begin{figure}[H]
-    \centering
-    \begin{minipage}[c]{0.29\linewidth}
-        \centering
-        \figura[1.2]{\linewidth}{figures/sec_fingers_test.jpg}\\[2pt]{\small (a)}
-    \end{minipage}\hfill
-    \begin{minipage}[c]{0.68\linewidth}
-        \centering
-        \figura[0.6]{\linewidth}{figures/sec_hsv.png}\\[2pt]{\small (b)}
-    \end{minipage}
-    \caption{(a) Ajuste del rango de la piel con las barras de \texttt{fingers\_test.py}. (b) Máscara de la mano abierta variando $V_{\min}$ (arriba) y $H_{\max}$ (abajo) con el resto del rango fijo; debajo de cada valor, los dedos que se cuentan y, en negrita, el valor elegido.}
-    \label{fig:sec_hsv}
-\end{figure}
+En la segunda fila de la Figura~\ref{fig:sec_conteo} se varía un parámetro con el resto fijo. Con \texttt{MIN\_DEPTH} pequeño cuenta como valle una muesca en la punta de un dedo y con uno grande se pierden valles. Se elige cerca del mínimo que funciona porque, con la mano más lejos de la cámara, los valles son más cortos. Con \texttt{MAX\_ANGLE} pequeño se pierde el valle más abierto y con uno grande entra el hueco del pulgar doblado.
 
-\textbf{Conteo de dedos.} \texttt{cv2.findContours()} extrae los contornos de la máscara y \texttt{count\_fingers()} se queda con el más grande; si su área no llega a \texttt{MIN\_AREA} = 5000~px, no hay mano (la mano ocupa \pend{x}~px y las manchas sueltas, menos de \pend{y}~px). \texttt{cv2.convexHull()} y \texttt{cv2.convexityDefects()} dan los huecos entre el contorno y su envolvente convexa: cada hueco más profundo que \texttt{MIN\_DEPTH} = 25~px y con un ángulo en el fondo menor que \texttt{MAX\_ANGLE} = 90° (teorema del coseno con sus tres puntos) es un valle entre dos dedos, y los dedos son los valles más uno. Sin valles, la solidez (área del contorno entre área de la envolvente) distingue el puño ($>0.85$: 0 dedos) de un solo dedo (1). La primera fila de la Figura~\ref{fig:sec_conteo} muestra la secuencia de transformaciones de la imagen y el resultado con cada gesto.
-
-\textbf{Elección de parámetros.} En la segunda fila de la Figura~\ref{fig:sec_conteo} se varía un parámetro con el resto fijo, sobre la mano abierta. Con \texttt{MIN\_DEPTH} pequeño cuentan como valles los pliegues del contorno y sobran dedos; con uno grande se pierden los valles menos profundos y faltan. Con \texttt{MAX\_ANGLE} pequeño se pierde el valle del pulgar, que es el más abierto, y con uno grande entra el hueco de la muñeca y sobra un dedo. La solidez del puño es \pend{x} frente a \pend{y} con un dedo, así que el umbral 0.85 queda entre ambos. \pend{revisar con las fotos definitivas}
-
-\begin{figure}[H]
+\begin{figure}[!htb]
     \centering
     \figura[0.34]{\linewidth}{figures/sec_conteo.jpg}
-    \caption{Arriba: secuencia de transformaciones con la mano abierta (recuadro, máscara de \texttt{inRange}, máscara tras la morfología, y contorno con la envolvente en amarillo y los valles en rojo) y resultado con el resto de gestos. Abajo: se varía \texttt{MIN\_DEPTH} (izquierda) y \texttt{MAX\_ANGLE} (derecha) con el resto fijo; en negrita, el valor elegido.}
+    \caption{Arriba: máscara al variar $S_{\min}$ y conteo del resto de la contraseña y del puño. Abajo: se varía \texttt{MIN\_DEPTH} y \texttt{MAX\_ANGLE} con el resto fijo. En negrita, el valor elegido.}
     \label{fig:sec_conteo}
 \end{figure}
 
-\textbf{Decodificador de la secuencia.} \texttt{SequenceDecoder.update()} recibe el número de dedos de cada frame y registra un gesto cuando se mantiene \texttt{STABLE\_FRAMES} = 10 frames seguidos (0.33~s a 30~FPS), lo que descarta los conteos erróneos mientras la mano cambia de gesto; con 30 frames (1~s), introducir la clave tardaría el triple. Para repetir un número hay que sacar la mano antes, y el puño (0 dedos) borra lo introducido. La secuencia solo se compara con la contraseña cuando está completa, para no revelar qué gesto falla. En pantalla, la clave aparece oculta (un \texttt{*} por gesto registrado) y una barra bajo el recuadro indica el progreso del gesto actual (Figura~\ref{fig:sec_interfaz}). En la demo, \pend{secuencia incorrecta del vídeo nuevo} da ERROR y 4--3--2--1 desbloquea el sistema \pend{en unos x~s}.
+\textbf{Extracción de información.} \texttt{SequenceDecoder} (\texttt{src/security.py}) memoriza la secuencia de hasta cuatro gestos. Registra un gesto cuando el conteo se mantiene \texttt{STABLE\_FRAMES} = 10 frames seguidos, lo que descarta los conteos erróneos mientras la mano cambia de gesto. El puño o la tecla \texttt{r} borran lo introducido, y la secuencia solo se compara con la contraseña al completarse, para no revelar qué gesto falla. Si coincide se desbloquea y, si no, muestra ERROR y la borra. En pantalla la clave aparece oculta (un \texttt{*} por gesto) y una barra indica el progreso del gesto actual (Figura~\ref{fig:sec_interfaz}).
 
-\begin{figure}[H]
+\begin{figure}[!htb]
     \centering
-    \figura[0.183]{\linewidth}{figures/sec_interfaz.jpg}
-    \caption{Interfaz del desbloqueo en la demo: registrando un gesto (la barra indica cuánto falta), ERROR tras una secuencia incorrecta y DESBLOQUEADO tras 4--3--2--1. \pend{regenerar con el vídeo nuevo}}
+    \figura[0.183]{0.9\linewidth}{figures/sec_interfaz.jpg}
+    \caption{Interfaz del desbloqueo. De izquierda a derecha, registrando un gesto, ERROR tras una secuencia incorrecta y DESBLOQUEADO.}
     \label{fig:sec_interfaz}
 \end{figure}
+
+\subsection{Sistema propuesto: tracker, ampliaciones y salida de vídeo}
+\label{sec:tracker}
+
+\textbf{Tracker.} \texttt{detect\_markers()} (\texttt{src/biomechanics.py}) aplica la secuencia de la Sección~\ref{sec:secuencia} con el rango de las pegatinas y se queda con las cuatro manchas mayores de más de \texttt{MIN\_AREA} = 30~px, de las que toma el centro (\texttt{cv2.moments()}) y la caja (\texttt{cv2.boundingRect()}), que se dibuja en pantalla (Figura~\ref{fig:track}a). El umbral queda por debajo de la pegatina más pequeña (lejana o girada) y por encima de la mayoría de los puntos sueltos. Los parámetros buscan un compromiso. Sin morfología o con umbrales bajos sobran manchas, y con umbrales altos se pierden pegatinas. Es preferible que sobre una mancha, porque suele ser pequeña y se descarta al quedarse con las cuatro mayores, mientras que una pegatina perdida no se recupera. $V_{\min} = 150$ limpiaría más, pero se deja en 100 para que siga funcionando con menos luz.
+
+Con las cuatro pegatinas a la vista, se identifican de nuevo en cada frame. El hombro es la más alta, el tobillo la más baja y, de las otras dos, la rodilla es la más cercana al tobillo. Cada una tiene un filtro de Kalman~\cite{kalman} como el de la Práctica~5, con estado $(x, y, v_x, v_y)$ a velocidad constante y medida $(x, y)$. Si falta alguna, porque la tapa la pierna o se gira, cada filtro predice dónde estará y se queda con la detección más cercana a su predicción. Si tarda demasiado en verla, se vuelven a buscar las cuatro.
+
+El tobillo es el punto que más rápido se mueve. Con el ruido de proceso de la Práctica~5 ($Q = 0.03$), el filtro confía demasiado en la velocidad que trae y en las curvas la predicción se sale de la trayectoria (Figura~\ref{fig:track}b). Con $Q = 1$ sigue antes los cambios de dirección y el error de predicción baja a menos de la mitad, también al doble de cadencia. Por encima de 1 apenas mejora y el filtro deja de suavizar la detección (Figura~\ref{fig:track}c).
+
+\begin{figure}[!htb]
+    \centering
+    \figura[0.32]{\linewidth}{figures/track_deteccion.png}
+    \caption{(a) Pegatinas identificadas. (b) Una vuelta del tobillo, con las detecciones y las predicciones de Kalman con $Q = 0.03$ y $Q = 1$. (c) Error medio de predicción frente a $Q$, con 36 y 18 frames por vuelta (unos 50 y 100~rpm a 30~FPS).}
+    \label{fig:track}
+\end{figure}
+
+\textbf{Ampliaciones: bike-fit.} Con las posiciones filtradas se calculan en cada frame los ángulos de las articulaciones. Como no hay pegatina en el eje del pedalier, \texttt{Crank} lo estima a partir del tobillo. Guarda sus posiciones durante las últimas vueltas de pedal y, como el tobillo gira alrededor del eje, la media de esas posiciones cae en el centro. La dirección del tobillo vista desde ese centro da la fase de la pedalada ($0^\circ$ con la biela delante y $90^\circ$ abajo, en el punto muerto inferior, PMI), que indica en qué momento tomar cada ángulo. Cada vez que el tobillo pasa por arriba se cierra una pedalada, se calcula la cadencia y se guardan los tres ángulos de la Figura~\ref{fig:track_sesion}.
+
+Con ellos, el sistema guía una sesión de tres tests seguidos de 7 pedaladas (Tabla~\ref{tab:sesion}). Al terminar cada uno, muestra la media y la desviación en el color del rango en que caen, con un consejo de ajuste, y pasa al siguiente.
+
+\begin{figure}[!htb]
+    \centering
+    \begin{minipage}[c]{0.17\linewidth}
+        \centering
+        \figura[2.0]{\linewidth}{figures/track_sesion.png}
+        \captionof{figure}{Ángulo de cada test.}
+        \label{fig:track_sesion}
+    \end{minipage}\hfill
+    \begin{minipage}[c]{0.8\linewidth}
+        \centering\footnotesize
+        \captionof{table}{Sesión guiada, con los rangos del perfil carretera~\cite{guias}. El resultado sale en \textcolor{fitgreen}{verde} si es correcto, en \textcolor{fitorange}{naranja} si es mejorable y en \textcolor{fitred}{rojo} fuera de ambos rangos. El consejo depende de si queda por debajo o por encima.}
+        \label{tab:sesion}
+        \renewcommand{\arraystretch}{1.6}
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            & \testnum{test1}{1} Altura del sillín & \testnum{test2}{2} Retroceso del sillín & \testnum{test3}{3} Posición del manillar \\
+            \midrule
+            Ángulo & Rodilla (interior) & Tibia con la vertical & Torso con la horizontal \\
+            Cuándo & Máxima extensión (PMI) & Biela delante & Media de la pedalada \\
+            Rango & \textcolor{fitgreen}{145--155°} / \textcolor{fitorange}{140--160°} & \textcolor{fitgreen}{5--15°} / \textcolor{fitorange}{0--20°} & \textcolor{fitgreen}{25--35°} / \textcolor{fitorange}{20--40°} \\
+            Consejo & Sube / baja el sillín & Adelanta / atrasa el sillín & Sube o acerca / baja o aleja \\
+            \bottomrule
+        \end{tabular}
+    \end{minipage}
+\end{figure}
+
+\textbf{Salida de vídeo.} Cada frame se muestra con \texttt{cv2.imshow()} y los FPS incrustados en la esquina superior izquierda, suavizados con una media móvil exponencial para que el número no baile (\texttt{src/camera.py}). La interfaz del bike-fit (\texttt{src/ui.py}) dibuja las cajas de las pegatinas, el esqueleto, los ángulos con el color de su rango, la biela estimada, la cadencia y las tarjetas de la sesión sobre paneles semitransparentes (\texttt{cv2.addWeighted()}).
+
+%% ----------------------------------------------------------------------
+\section{Resultados}
+\label{sec:resultados}
+%% ----------------------------------------------------------------------
+
+\textbf{Tiempo real.} El sistema funciona a unos 30~FPS, la tasa máxima de la webcam, en los dos bloques (Figura~\ref{fig:sec_interfaz}). En cada frame, la corrección de la distorsión cuesta unos 2~ms, el recuadro de la mano otros 2~ms y el bike-fit completo (detección, seguimiento y dibujo) unos 10~ms, muy por debajo de los 33~ms entre frames. Con poca luz baja a unos 15~FPS, por la exposición de la cámara y no por el procesado.
+
+\textbf{Seguridad.} El contador reconoce los seis gestos de las fotos de prueba, del puño a la mano abierta (Figuras~\ref{fig:secuencia} y~\ref{fig:sec_conteo}). En la demo, la contraseña correcta desbloquea el sistema y una incorrecta da ERROR (Figura~\ref{fig:sec_interfaz}). El punto débil es la segmentación de la piel, porque con otra luz o con un fondo de tono parecido hay que reajustar el rango.
+
+\textbf{Tracker y bike-fit.} Con los parámetros elegidos no se pierde ninguna pegatina en las pruebas, y solo en un 3~\% de los frames una mancha ajena desplaza a una pegatina entre las cuatro mayores. En la sesión de la demo (44--50~rpm), la rodilla midió $132 \pm 0.9^\circ$ en el PMI (sube el sillín), la tibia $21 \pm 0.5^\circ$ con la biela delante (atrasa el sillín) y el torso $33 \pm 0.3^\circ$ (correcto). Las tres medidas varían menos de 1° entre pedaladas, así que son repetibles. Su exactitud, en cambio, no se ha comparado con un sistema de referencia.
+
+%% ----------------------------------------------------------------------
+\section{Futuros desarrollos}
+\label{sec:futuro}
+%% ----------------------------------------------------------------------
+
+\begin{itemize}[nosep, leftmargin=*]
+    \item \textbf{Perspectiva.} Los ángulos se miden en 2D y suponen la cámara perpendicular a la bici. Una homografía con un patrón en el plano de la bici, o dos cámaras calibradas, lo resolverían.
+    \item \textbf{Pegatina en el pedal.} El test del retroceso adapta la regla KOPS (rodilla sobre el eje del pedal) a la pegatina del tobillo. Con una pegatina en el pedal sería exacto y daría la fase de la biela.
+    \item \textbf{Piel independiente de la luz.} Ajustar el rango al empezar a partir de una muestra de la mano (por ejemplo, con la retroproyección de su histograma).
+\end{itemize}
+
+\textbf{Uso de asistentes de IA.} Se ha utilizado Claude (Anthropic) como asistente en parte del código y generación de figuras. La redacción del informe, el diseño, las pruebas y la revisión final son de los autores.
+
+%% ----------------------------------------------------------------------
+\begin{thebibliography}{9}\footnotesize
+\setlength{\itemsep}{0pt}
+\bibitem{repo} Repositorio del proyecto: \url{https://github.com/javmartineez/Proyecto_Final_VisionPorOrdenador}
+\bibitem{practicas} Material de las Prácticas 1--5 de Visión por Ordenador I, ICAI, 2026.
+\bibitem{opencv} OpenCV 4.8 documentation. \url{https://docs.opencv.org/4.8.0/}
+\bibitem{zhang} Z. Zhang, ``A flexible new technique for camera calibration'', \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, 22(11):1330--1334, 2000.
+\bibitem{kalman} R.~E. Kalman, ``A new approach to linear filtering and prediction problems'', \textit{J. Basic Engineering}, 82(1):35--45, 1960.
+\bibitem{guias} Guías de bike-fit de No Magic Pill, Livestrong y Fit Werx (ángulos de rodilla, tibia y torso).
+\end{thebibliography}
 
 \end{document}
