@@ -1,23 +1,76 @@
-# Proyecto Final – Visión por Ordenador I
+# BikeFit Computer Vision
 
-Sistema de visión clásica (sin deep learning) que funciona en tiempo real con la webcam del portátil:
+Una mala posición sobre la bici resta potencia y, con los kilómetros, acaba en lesiones. Corregirla suele
+exigir un estudio biomecánico (*bike-fit*) en un centro especializado. **BikeFit Computer Vision** lo lleva a
+casa con una webcam, un rodillo y cuatro pegatinas.
 
-1. **Sistema de seguridad**: el programa arranca bloqueado y solo se desbloquea al enseñar a la cámara una
-   contraseña de gestos (número de dedos **4 → 3 → 2 → 1**).
-2. **Bike-fit**: una vez desbloqueado, sigue 4 pegatinas rojas colocadas en el cuerpo del ciclista
-   (hombro, cadera, rodilla y tobillo) mientras pedalea en un rodillo, calcula los ángulos articulares
-   y hace una sesión guiada que recomienda cómo ajustar el sillín y el manillar.
+El sistema funciona en tiempo real con visión por ordenador clásica (OpenCV, sin deep learning) y tiene dos
+bloques.
 
-Todo el vídeo se muestra con los **FPS** sobreimpresos.
+1. **Seguridad.** Arranca bloqueado y solo se abre al enseñar a la cámara una contraseña de gestos, el número
+   de dedos levantados en el orden **4 → 3 → 2 → 1**.
+2. **Bike-fit.** Sigue las pegatinas del hombro, la cadera, la rodilla y el tobillo mientras pedaleas, mide
+   los ángulos de las articulaciones y te guía en tres tests que terminan con un consejo para ajustar el
+   sillín y el manillar.
 
-> Asignatura Visión por Ordenador I – ICAI, Universidad Pontificia Comillas (curso 2026/27).
-> Autores: Javier Mochales López y Javier Martínez Berenguer.
+> Proyecto final de Visión por Ordenador I, ICAI (Universidad Pontificia Comillas), curso 2026/27.
+> Javier Mochales López y Javier Martínez Berenguer.
 
-## Vídeo de demostración
+## Instalación
 
-*(enlace pendiente)*
+Necesitas una webcam y Python 3.9 con OpenCV 4.8 y NumPy. Con conda:
 
-## Diagrama de bloques
+```bash
+git clone https://github.com/javmartineez/Proyecto_Final_VisionPorOrdenador.git
+cd Proyecto_Final_VisionPorOrdenador
+conda create -n voi-lab python=3.9
+conda activate voi-lab
+pip install opencv-python==4.8.0.76 numpy==1.26.4
+```
+
+Para regenerar las figuras del informe (`informe/generate_figures.py`) hace falta además `matplotlib`.
+
+## Uso
+
+El repositorio ya incluye la calibración de nuestra webcam y los rangos de color, así que el programa se
+puede lanzar directamente. Todos los scripts se ejecutan desde la raíz del repositorio.
+
+```bash
+python src/main.py
+```
+
+1. **Desbloqueo.** Enseña 4, 3, 2 y 1 dedos dentro del recuadro, de uno en uno. Mantén cada gesto hasta que
+   se llene la barra y retira la mano para repetir un número. El puño borra lo introducido.
+2. **Bike-fit.** Ponte las pegatinas en el hombro, la cadera, la rodilla y el tobillo, en el lado que ve la
+   cámara. Coloca la bici en el rodillo de lado a la cámara y pedalea a ritmo suave. El sistema hace tres
+   tests de 7 pedaladas cada uno.
+   - Altura del sillín, con el ángulo de la rodilla en el punto más bajo de la pedalada.
+   - Retroceso del sillín, con el ángulo de la tibia cuando la biela está delante.
+   - Posición del manillar, con la inclinación del torso.
+
+   Cada resultado sale en verde (correcto), naranja (mejorable) o rojo, junto con el ajuste recomendado.
+
+| Fase | Tecla | Acción |
+|---|---|---|
+| Seguridad | `r` | Borra la secuencia |
+| Bike-fit | `r` | Repite la sesión |
+| Bike-fit | `i` | Vuelve a identificar las pegatinas |
+| Bike-fit | `s` | Guarda una captura en `results/` |
+| Bike-fit | `l` | Vuelve a bloquear |
+| Ambas | `q` / `ESC` | Sale |
+
+### Si cambia la luz o la cámara
+
+- **Rango de la piel.** `python src/fingers_test.py`. Mueve las barras hasta que solo se vea la mano y sal
+  con `q` para guardarlo en `data/skin_hsv.npz`.
+- **Rango de las pegatinas.** `python src/markers_test.py`. Ajusta las barras hasta que solo se vean las
+  cuatro pegatinas y copia los valores en `MARKER_LOWER` y `MARKER_UPPER` de `src/biomechanics.py`.
+- **Calibración de otra cámara.** `python src/camera.py` y pulsa `s` para guardar unas 20 fotos de un tablero
+  de ajedrez de 7×7 esquinas interiores en `data/calibration/`, con distintas inclinaciones y posiciones.
+  Después pon `first_image = 0` en `src/calibration.py` y ejecuta `python src/calibration.py`, que guarda
+  `data/calibration.npz`.
+
+## Cómo funciona
 
 ```
                     data/calibration.npz
@@ -36,116 +89,41 @@ Cámara ──► Corrección de ───┤
                             └──────────► Salida de vídeo + FPS ◄──────┘
 ```
 
-## Módulos
+- **Calibración** (`calibration.py`). Calibración offline con un tablero de ajedrez, como en la Práctica 2
+  (RMS de 1.17 px). El programa corrige la distorsión de cada frame con `remap`.
+- **Seguridad** (`fingers_test.py`, `security.py`). Segmenta la piel en HSV y cuenta los dedos con los
+  defectos de convexidad del contorno de la mano. Un gesto se registra al mantenerlo 10 frames, y la
+  secuencia solo se compara con la contraseña al completarse.
+- **Tracker y bike-fit** (`biomechanics.py`, `ui.py`). Segmenta las pegatinas en HSV y sigue cada una con un
+  filtro de Kalman. El centro de la biela se estima a partir del tobillo, lo que permite separar las
+  pedaladas y medir cada ángulo en su momento.
 
-### 1. Calibración de la cámara (`src/calibration.py`)
-Calibración offline con un tablero de ajedrez de 7x7 esquinas interiores (casillas de 25 mm), siguiendo la
-Práctica 2: `findChessboardCorners` → `cornerSubPix` → `calibrateCamera`. Los parámetros intrínsecos y los
-coeficientes de distorsión se guardan en `data/calibration.npz`, y el programa principal corrige la
-distorsión de cada frame (`initUndistortRectifyMap` una vez + `remap` por frame).
-
-| Parámetro | Valor |
-|---|---|
-| fx, fy | 869.5, 868.2 px |
-| cx, cy | 667.6, 383.6 px |
-| Error RMS de reproyección | 1.17 px |
-| Imágenes válidas | 22 / 22 |
-
-### 2. Sistema de seguridad (`src/fingers_test.py`, `src/security.py`)
-- **Detector**: dentro de un recuadro fijo se segmenta la piel en HSV (`inRange`), se limpia la máscara con
-  erosión y dilatación y se toma el contorno más grande. Los dedos se cuentan con la envolvente convexa y sus
-  defectos de convexidad: cada hueco profundo (> 25 px) y estrecho (< 90°) es un valle entre dos dedos.
-  Sin valles, la solidez del contorno distingue el puño (0) de un dedo (1).
-- **Decodificador**: un gesto se registra cuando se mantiene 10 frames seguidos. La secuencia (hasta 4
-  gestos) solo se comprueba al final, para no revelar qué gesto falla. El puño borra la secuencia.
-
-### 3. Tracker y bike-fit (`src/biomechanics.py`, `src/ui.py`)
-- **Detección**: pegatinas rojo coral segmentadas en HSV. El rojo está en los dos extremos del tono, así que
-  el rango va de H 175 a 179 y de 0 a 12 (unión de dos `inRange`). Después, apertura y cierre morfológicos,
-  contornos con área mínima y centro de masas de cada pegatina.
-- **Identificación**: con las 4 pegatinas visibles, hombro = la más alta, tobillo = la más baja y rodilla =
-  la más cercana al tobillo de las otras dos.
-- **Seguimiento**: un filtro de Kalman por pegatina (estado x, y, vx, vy, como en la Práctica 5). Si falta
-  alguna pegatina, cada filtro predice y se asocia con la detección más cercana; tras 15 frames sin verla se
-  vuelve a identificar.
-- **Biela**: el centro se estima con la posición media del tobillo en los últimos 3 s. Cada vuelta completa
-  es una pedalada (20–150 rpm válidas), con la que se calcula la cadencia.
-- **Sesión guiada** (7 pedaladas por test, perfil carretera):
-
-| Test | Medida | Rango correcto |
-|---|---|---|
-| 1. Altura del sillín | Ángulo interior de la rodilla en el punto muerto inferior | 145–155° |
-| 2. Retroceso del sillín | Ángulo de la tibia con la vertical con la biela horizontal | 5–15° |
-| 3. Posición del manillar | Ángulo del torso con la horizontal | 25–35° |
-
-Cada resultado se muestra como media ± desviación, en verde (correcto), naranja (mejorable) o rojo, con un
-consejo de ajuste ("Sube el sillin", "Atrasa el sillin", ...).
+Los detalles y la justificación de los parámetros están en el informe (`informe/`).
 
 ## Estructura del repositorio
 
 ```
 src/
   main.py           Programa principal: seguridad + bike-fit, con FPS
-  camera.py         Captura de la cámara, contador de FPS; 's' guarda fotos para la calibración
+  camera.py         Captura de la cámara y contador de FPS; 's' guarda fotos para la calibración
   calibration.py    Calibración con el tablero de ajedrez -> data/calibration.npz
-  fingers_test.py   Detector de dedos y ajuste del rango HSV de la piel -> data/skin_hsv.npz
+  fingers_test.py   Detector de dedos y ajuste del rango de la piel -> data/skin_hsv.npz
   security.py       Decodificador de la contraseña (también se puede ejecutar solo)
-  markers_test.py   Ajuste del rango HSV de las pegatinas -> data/marker_hsv.npz
+  markers_test.py   Ajuste del rango de las pegatinas
   biomechanics.py   Tracker, ángulos y sesión de bike-fit (también se puede ejecutar solo)
   ui.py             Utilidades de dibujo de la interfaz
-data/               Fotos de calibración y parámetros guardados (.npz)
-results/            Capturas y resultados
+data/               Calibración y rangos de color guardados (.npz)
 informe/            Informe en LaTeX y script de figuras
 ```
 
-## Instalación
-
-Python 3.9 con OpenCV 4.8 y NumPy (el mismo entorno conda `voi-lab` de las prácticas):
-
-```bash
-conda create -n voi-lab python=3.9
-conda activate voi-lab
-pip install opencv-python==4.8.0.76 numpy==1.26.4
-```
-
-## Uso
-
-Todos los scripts se ejecutan desde la raíz del repositorio.
-
-1. **Fotos de calibración**: `python src/camera.py` y pulsa `s` para guardar cada foto del tablero en
-   `data/calibration/` (unas 20–25, en distintas posiciones e inclinaciones). `calibration.py` usa las fotos
-   a partir de `calib_24` (`first_image`); las anteriores son de la primera calibración.
-2. **Calibración**: `python src/calibration.py` → imprime los parámetros y el RMS y guarda
-   `data/calibration.npz`.
-3. **Rango de la piel**: `python src/fingers_test.py`, ajusta las barras hasta que solo se vea la mano y sal
-   con `q` (guarda `data/skin_hsv.npz`).
-4. **Rango de las pegatinas** (si cambia la iluminación): `python src/markers_test.py` y copia los valores
-   en `MARKER_LOWER` / `MARKER_UPPER` de `biomechanics.py`.
-5. **Programa principal**: `python src/main.py`.
-   - Enseña 4, 3, 2 y 1 dedos dentro del recuadro, de uno en uno (la imagen va en espejo).
-   - Al desbloquear, súbete a la bici con las pegatinas puestas, de lado a la cámara, y pedalea a ritmo suave.
-
-### Teclas de `main.py`
-
-| Fase | Tecla | Acción |
-|---|---|---|
-| Seguridad | `r` | Borra la secuencia (el puño también) |
-| Bike-fit | `r` | Repite la sesión |
-| Bike-fit | `i` | Vuelve a identificar las pegatinas |
-| Bike-fit | `s` | Guarda una captura en `results/` |
-| Bike-fit | `l` | Vuelve a bloquear |
-| Ambas | `q` / `ESC` | Salir |
-
 ## Limitaciones
 
-- La segmentación por color depende de la iluminación: con otra luz hay que reajustar los rangos HSV.
-- Los ángulos se miden en 2D, así que la cámara debe estar perpendicular al plano de la bici.
-- La regla del retroceso del sillín (test 2) es una adaptación de la regla KOPS al marcador del tobillo y
-  debe tomarse como aproximación.
+- La segmentación por color depende de la luz. Con otra iluminación hay que reajustar los rangos.
+- Los ángulos se miden en 2D, así que la cámara debe estar perpendicular a la bici.
+- El test del retroceso adapta la regla KOPS a la pegatina del tobillo, así que es una aproximación.
 
 ## Referencias
 
 - Prácticas 1–5 de Visión por Ordenador I (segmentación HSV, calibración, morfología, filtro de Kalman).
 - Documentación de OpenCV 4.8: <https://docs.opencv.org/4.8.0/>
-- Rangos de bike-fit: guías de No Magic Pill, Livestrong y Fit Werx; validación de medidas 2D frente a
-  Retül: <https://pmc.ncbi.nlm.nih.gov/articles/PMC8271997/>
+- Rangos de bike-fit: guías de No Magic Pill, Livestrong y Fit Werx.
