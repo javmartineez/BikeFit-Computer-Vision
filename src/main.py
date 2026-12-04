@@ -1,7 +1,7 @@
 """Programa principal: cámara -> corrección de distorsión -> seguridad (dedos) -> bike-fit, con FPS en pantalla.
 
 1. BLOQUEADO: enseña la contraseña de dedos (4-3-2-1) dentro del recuadro, de uno en uno.
-2. DESBLOQUEADO: tras UNLOCK_DELAY segundos empieza la sesión de bike-fit (súbete a la bici y pedalea).
+2. DESBLOQUEADO: tras UNLOCK_DELAY segundos empieza la sesión de bike-fit.
 Teclas:
   - Seguridad: 'r' borra la secuencia.
   - Bike-fit: 'r' repite la sesión, 'i' reidentifica las pegatinas, 's' guarda una captura, 'l' vuelve a bloquear.
@@ -73,7 +73,7 @@ if __name__ == "__main__":
                     save_image(path, frame)
                     print("Captura guardada en", path)
                 if key == ord('l'):
-                    # Vuelve a bloquear: nueva contraseña y nueva sesión
+                    # Vuelve a bloquear y reinicia la sesión
                     decoder.reset()
                     decoder.state = "BLOQUEADO"
                     unlocked_at = None

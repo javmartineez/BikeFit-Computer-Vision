@@ -1,9 +1,8 @@
 """Elementos de la interfaz (paneles, textos, barras y arcos).
 
-Los elementos semitransparentes se dibujan en una copia del frame (overlay) y se mezclan una sola vez
-por frame con cv2.addWeighted; los textos y líneas se dibujan después, nítidos, sobre el frame.
-Las fuentes de OpenCV no tienen tildes, 'ñ' ni '°': los textos van sin tildes y el símbolo de grado
-se dibuja como un círculo pequeño.
+Los paneles semitransparentes se dibujan en una copia del frame (overlay) y se mezclan una vez por frame
+con cv2.addWeighted. Los textos y las líneas van después, directamente sobre el frame.
+Las fuentes de OpenCV no tienen tildes ni '°', así que el grado se dibuja como un círculo pequeño.
 """
 import cv2
 import numpy as np

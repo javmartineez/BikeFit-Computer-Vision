@@ -24,8 +24,8 @@ CALIB_FILE = os.path.join(PROJECT_DIR, "data", "calibration.npz")
 NAMES = ["hombro", "cadera", "rodilla", "tobillo"]  # de arriba abajo
 MIN_AREA = 80        # área mínima (px) de una pegatina
 MAX_DIST = 150       # distancia máxima (px) entre la predicción de Kalman y la detección
-PROCESS_NOISE = 1.0  # ruido de proceso de Kalman (0.03 en la P5 se queda atrás con el pedaleo a 15 FPS)
-LOST_FRAMES = 15     # frames sin ver una pegatina antes de darla por perdida (~1 s a 15 FPS)
+PROCESS_NOISE = 1.0  # ruido de proceso de Kalman (0.03, el de la P5, se sale en las curvas)
+LOST_FRAMES = 15     # frames sin ver una pegatina antes de darla por perdida (~0.5 s a 30 FPS)
 BDC_WINDOW = 2.0   # segundos: la flexión mínima de rodilla en esta ventana ~ punto muerto inferior
 
 # Rangos (verde = correcto, naranja = mejorable, rojo = riesgo) en grados

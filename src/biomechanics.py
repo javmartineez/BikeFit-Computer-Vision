@@ -20,20 +20,20 @@ PROJECT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 CALIB_FILE = os.path.join(PROJECT_DIR, "data", "calibration.npz")
 RESULTS_DIR = os.path.join(PROJECT_DIR, "results")
 
-# ---- Detección (valores ajustados con markers_test.py) ----------------------------------------
-# Rango reajustado el 01/12 con markers_test.py. La piel queda fuera por el tono (H ~16-18).
+# ---- Detección (rango ajustado con markers_test.py) -------------------------------------------
+# La piel queda fuera por el tono (H ~16-18).
 MARKER_LOWER = np.array([150, 60, 100])   # rosa magenta; S baja para incluir el brillo
 MARKER_UPPER = np.array([179, 255, 255])
-MIN_AREA = 30       # área mínima (px) de una pegatina (miden ~500-900 px a la distancia de la prueba)
+MIN_AREA = 30       # área mínima (px) de una pegatina (miden ~40-320 px según la distancia y el giro)
 
 # ---- Seguimiento ------------------------------------------------------------------------------
 MAX_DIST = 150       # distancia máxima (px) entre la predicción de Kalman y la detección
-PROCESS_NOISE = 1.0  # ruido de proceso de Kalman (0.03 en la P5 se queda atrás con el pedaleo a 15 FPS)
-LOST_FRAMES = 15     # frames sin ver una pegatina antes de darla por perdida (~1 s a 15 FPS)
+PROCESS_NOISE = 1.0  # ruido de proceso de Kalman, igual en las 4 (0.03, el de la P5, se sale en las curvas)
+LOST_FRAMES = 15     # frames sin ver una pegatina antes de darla por perdida (~0.5 s a 30 FPS)
 
-# ---- Biela y pedaladas ------------------------------------------------------------------------
-CRANK_HISTORY = 3.0  # s de posiciones del tobillo para estimar el centro de la biela
-MIN_CRANK_PX = 40    # recorrido mínimo del tobillo (px) para considerar que se está pedaleando
+# ---- Fase de la pedalada ----------------------------------------------------------------------
+ANKLE_HISTORY = 3.0  # s de posiciones del tobillo para el centro de su trayectoria (al menos una vuelta)
+MIN_ANKLE_PX = 40    # recorrido mínimo del tobillo (px) para considerar que se está pedaleando
 MIN_REV, MAX_REV = 0.4, 3.0   # duración válida de una pedalada (s): 20-150 rpm
 
 # ---- Sesión de fitting ------------------------------------------------------------------------
@@ -170,10 +170,11 @@ def range_color(value, ranges):
     return ui.RED
 
 
-# ================================ Biela y pedaladas ============================================
-class Crank:
-    """Estima el centro de la biela con las últimas posiciones del tobillo y, con él, la fase de la
-    pedalada: 0 = biela horizontal hacia delante, 90 = abajo (PMI), -90 = arriba (PMS).
+# ================================ Fase de la pedalada ============================================
+class PedalPhase:
+    """Fase de la pedalada: 0 = biela delante, 90 = abajo (PMI), -90 = arriba (PMS).
+    Es la dirección del tobillo vista desde el centro de su trayectoria (la media de sus últimas
+    posiciones). Ese centro no es el eje del pedalier, pero el tobillo gira igual que el pedal.
     Cada vez que el tobillo pasa por arriba se cierra una pedalada y se devuelven sus medidas."""
 
     def __init__(self):
@@ -182,13 +183,14 @@ class Crank:
     def reset(self):
         self.history = []      # (t, posición del tobillo)
         self.samples = []      # (fase, ángulos) de la pedalada en curso
-        self.center, self.radius, self.phase, self.rpm = None, 0, None, None
+        self.center, self.radius = None, 0   # centro y radio medio de la trayectoria del tobillo
+        self.phase, self.rpm = None, None
         self.prev, self.last_top = None, None
 
     def update(self, t, ankle, forward, values):
-        self.history = [(ht, p) for ht, p in self.history if t - ht < CRANK_HISTORY] + [(t, ankle)]
+        self.history = [(ht, p) for ht, p in self.history if t - ht < ANKLE_HISTORY] + [(t, ankle)]
         pts = np.array([p for _, p in self.history])
-        if len(pts) < 10 or np.ptp(pts[:, 0]) < MIN_CRANK_PX or np.ptp(pts[:, 1]) < MIN_CRANK_PX:
+        if len(pts) < 10 or np.ptp(pts[:, 0]) < MIN_ANKLE_PX or np.ptp(pts[:, 1]) < MIN_ANKLE_PX:
             self.center, self.phase, self.prev = None, None, None   # no se está pedaleando
             return None
         self.center = pts.mean(axis=0)
@@ -251,17 +253,17 @@ class FitSession:
 
 # ================================ Programa =====================================================
 class BikeFit:
-    """Une detección, seguimiento, biela, sesión y dibujo."""
+    """Une detección, seguimiento, fase de la pedalada, sesión y dibujo."""
 
     def __init__(self):
         self.tracker = MarkerTracker()
-        self.crank = Crank()
+        self.pedaling = PedalPhase()
         self.session = FitSession()
         self.last_stroke = None
 
     def reset_tracking(self):
         self.tracker.reset()
-        self.crank.reset()
+        self.pedaling.reset()
 
     def reset_session(self):
         self.session.reset()
@@ -275,7 +277,7 @@ class BikeFit:
 
         joints = None
         if points is None:
-            self.crank.reset()
+            self.pedaling.reset()
         else:
             shoulder, hip, knee, ankle = points
             forward = 1.0 if shoulder[0] >= hip[0] else -1.0           # hacia el manillar
@@ -284,7 +286,7 @@ class BikeFit:
             values = dict(knee=angle(hip, knee, ankle), hip=angle(shoulder, hip, knee),
                           torso=angle(shoulder, hip, front),
                           shin=np.degrees(np.arctan2((knee[0] - ankle[0]) * forward, ankle[1] - knee[1])))
-            stroke = self.crank.update(t, ankle, forward, values)
+            stroke = self.pedaling.update(t, ankle, forward, values)
             if stroke is not None:
                 self.last_stroke = stroke
                 self.session.add(stroke)
@@ -302,7 +304,7 @@ class BikeFit:
         self._draw_session(frame)
         self._draw_message(frame, points, len(centers))
 
-    # ---- Cuerpo: esqueleto, biela y arcos ----------------------------------------------------
+    # ---- Cuerpo: esqueleto, trayectoria del tobillo y arcos ----------------------------------
     def _stroke_color(self, key, ranges):
         """Rodilla y tibia solo se valoran en un punto de la pedalada (PMI y biela horizontal): el color
         es el de la medida de la última pedalada, no el del ángulo instantáneo."""
@@ -323,16 +325,16 @@ class BikeFit:
         for vertex, a, b, _, color, radius in self._arcs(joints):
             if color != ui.WHITE:               # los ángulos sin valoración solo llevan el borde
                 ui.arc_fill(overlay, vertex, a, b, color, radius)
-        if self.crank.center is not None:
-            c = tuple(int(x) for x in self.crank.center)
-            cv2.circle(overlay, c, int(self.crank.radius), ui.DARK, 6, ui.AA)
+        if self.pedaling.center is not None:
+            c = tuple(int(x) for x in self.pedaling.center)
+            cv2.circle(overlay, c, int(self.pedaling.radius), ui.DARK, 6, ui.AA)
 
     def _draw_body(self, frame, joints):
         points, front, below, _, forward = joints
         shoulder, hip, knee, ankle = points
-        # Biela estimada: centro y marcas en el PMI (abajo) y con la biela horizontal (delante)
-        if self.crank.center is not None:
-            c, r = self.crank.center, self.crank.radius
+        # Trayectoria del tobillo, su centro y las marcas del PMI y de la biela delante
+        if self.pedaling.center is not None:
+            c, r = self.pedaling.center, self.pedaling.radius
             cv2.circle(frame, tuple(int(x) for x in c), int(r), ui.GRAY, 1, ui.AA)
             cv2.circle(frame, tuple(int(x) for x in c), 4, ui.GRAY, -1, ui.AA)
             for ph in (90, 0):
@@ -372,7 +374,7 @@ class BikeFit:
         ui.text(frame, "FPS", (m + 16, m + 32), 0.5, ui.GRAY)
         ui.text(frame, f"{fps:4.1f}", (m + 16, m + 66), 1.0, ui.WHITE)
         ui.text(frame, "CADENCIA", (m + 112, m + 32), 0.5, ui.GRAY)
-        rpm = "--" if self.crank.rpm is None or self.crank.center is None else f"{self.crank.rpm:.0f}"
+        rpm = "--" if self.pedaling.rpm is None or self.pedaling.center is None else f"{self.pedaling.rpm:.0f}"
         w = ui.text_size(rpm, 1.0)[0]
         ui.text(frame, rpm, (m + 112, m + 66), 1.0, ui.WHITE)
         ui.text(frame, "rpm", (m + 120 + w, m + 66), 0.5, ui.GRAY)
@@ -414,7 +416,7 @@ class BikeFit:
         """Mensaje central inferior con lo que tiene que hacer el ciclista."""
         if points is None:
             msg, color = f"Buscando pegatinas  {n_detected}/4", ui.ORANGE
-        elif self.crank.center is None:
+        elif self.pedaling.center is None:
             msg, color = "Pedalea a ritmo suave para empezar", ui.WHITE
         elif self.session.done:
             msg, color = "Sesion completada   [R] repetir   [S] guardar captura", ui.GREEN

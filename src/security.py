@@ -11,9 +11,9 @@ import cv2
 from camera import Camera, FPSCounter, draw_fps
 from fingers_test import ROI, load_skin_range, skin_mask, count_fingers
 
-PASSWORD = [4, 3, 2, 1]   # secuencia de dedos que desbloquea (4 gestos)
-STABLE_FRAMES = 10     # frames seguidos con el mismo gesto para registrarlo (~0.7 s a 15 FPS)
-RESET_GESTURE = 0      # puño: olvida la secuencia
+PASSWORD = [4, 3, 2, 1]   # secuencia de dedos que desbloquea
+STABLE_FRAMES = 10        # frames seguidos con el mismo gesto para registrarlo (~0.3 s a 30 FPS)
+RESET_GESTURE = 0         # puño: borra la secuencia
 
 
 class SequenceDecoder:

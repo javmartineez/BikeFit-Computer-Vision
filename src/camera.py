@@ -1,6 +1,6 @@
 """Captura de vídeo desde la cámara y medida de la tasa de refresco (FPS).
 
-Teclas: 's' guarda el frame (sin el texto de FPS), 'q' o ESC sale.
+Teclas: 's' guarda el frame en data/calibration/ (sin los FPS), 'q' o ESC sale.
 """
 
 import argparse
@@ -54,7 +54,7 @@ class FPSCounter:
 
 
 def draw_fps(frame, fps):
-    """Escribe los FPS en la esquina superior izquierda, sobre un fondo oscuro legible."""
+    """Escribe los FPS en la esquina superior izquierda, sobre un fondo negro."""
     text = f"FPS: {fps:5.1f}"
     font, scale, thick = cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2
     (w, h), base = cv2.getTextSize(text, font, scale, thick)

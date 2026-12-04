@@ -28,8 +28,6 @@ conda activate voi-lab
 pip install opencv-python==4.8.0.76 numpy==1.26.4
 ```
 
-Para regenerar las figuras del informe (`informe/generate_figures.py`) hace falta además `matplotlib`.
-
 ## Uso
 
 El repositorio ya incluye la calibración de nuestra webcam y los rangos de color, así que el programa se
@@ -67,7 +65,7 @@ python src/main.py
   cuatro pegatinas y copia los valores en `MARKER_LOWER` y `MARKER_UPPER` de `src/biomechanics.py`.
 - **Calibración de otra cámara.** `python src/camera.py` y pulsa `s` para guardar unas 20 fotos de un tablero
   de ajedrez de 7×7 esquinas interiores en `data/calibration/`, con distintas inclinaciones y posiciones.
-  Después pon `first_image = 0` en `src/calibration.py` y ejecuta `python src/calibration.py`, que guarda
+  Después ejecuta `python src/calibration.py`, que usa todas las fotos de esa carpeta y guarda
   `data/calibration.npz`.
 
 ## Cómo funciona
@@ -82,7 +80,7 @@ Cámara ──► Corrección de ───┤
                     │  SEGURIDAD      │  correcta     │  BIKE-FIT                                │
                     │  piel HSV       │ ────────────► │  pegatinas HSV → contornos → centros     │
                     │  → contorno     │               │  → identificación + Kalman (1 por marca) │
-                    │  → dedos        │               │  → ángulos, biela y pedaladas            │
+                    │  → dedos        │               │  → ángulos, fase y pedaladas             │
                     │  → decodificador│               │  → sesión guiada (3 tests)               │
                     └─────────────────┘               └──────────────────────────────────────────┘
                             │                                         │
@@ -95,10 +93,10 @@ Cámara ──► Corrección de ───┤
   defectos de convexidad del contorno de la mano. Un gesto se registra al mantenerlo 10 frames, y la
   secuencia solo se compara con la contraseña al completarse.
 - **Tracker y bike-fit** (`biomechanics.py`, `ui.py`). Segmenta las pegatinas en HSV y sigue cada una con un
-  filtro de Kalman. El centro de la biela se estima a partir del tobillo, lo que permite separar las
-  pedaladas y medir cada ángulo en su momento.
+  filtro de Kalman. La fase de la pedalada sale del tobillo, visto desde el centro de su trayectoria
+  (que no es el eje del pedalier). Con ella se separan las pedaladas y se mide cada ángulo en su momento.
 
-Los detalles y la justificación de los parámetros están en el informe (`informe/`).
+Los detalles y la justificación de los parámetros están en el [informe](informe/report.pdf).
 
 ## Estructura del repositorio
 
@@ -113,8 +111,10 @@ src/
   biomechanics.py   Tracker, ángulos y sesión de bike-fit (también se puede ejecutar solo)
   ui.py             Utilidades de dibujo de la interfaz
 data/               Calibración y rangos de color guardados (.npz)
-informe/            Informe en LaTeX y script de figuras
+informe/report.pdf  Informe
 ```
+
+Las fotos de la calibración y de las pruebas no están en el repositorio porque salimos en ellas.
 
 ## Limitaciones
 

@@ -17,9 +17,9 @@ PHOTO_DIR = os.path.join(PROJECT_DIR, "data", "security")
 # Recuadro donde se analiza la mano (x0, y0, x1, y1) sobre el frame de 1280x720
 ROI = (800, 150, 1200, 550)
 MIN_AREA = 5000      # área mínima (px) para considerar que hay una mano
-MIN_DEPTH = 25       # profundidad mínima (px) de un hueco para contarlo como hueco entre dedos
-MAX_ANGLE = 90       # ángulo máximo (grados) en el fondo de un hueco entre dos dedos
-SOLIDITY_FIST = 0.85 # sin huecos: área contorno / área envolvente > esto -> puño (0), si no -> 1 dedo
+MIN_DEPTH = 25       # profundidad mínima (px) de un hueco entre dedos
+MAX_ANGLE = 90       # ángulo máximo (grados) en el fondo de un hueco entre dedos
+SOLIDITY_FIST = 0.85 # solidez (área del contorno / área de la envolvente) por encima de la cual es un puño
 
 
 def nothing(x):
