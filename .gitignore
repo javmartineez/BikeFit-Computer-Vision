@@ -17,7 +17,5 @@ __pycache__/
 Thumbs.db
 
 .vscode/
-data/calibration_old/
-data/calibration_movil/
 results/
 
