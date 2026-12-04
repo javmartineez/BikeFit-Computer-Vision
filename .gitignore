@@ -21,17 +21,3 @@ data/calibration_old/
 data/calibration_movil/
 results/
 
-# Informe: en el repositorio solo va el PDF
-informe/*
-!informe/report.pdf
-
-# Fotos y vídeos con nuestras caras
-data/calibration/
-data/security/
-data/tracking/
-demo/
-Video Project.mp4
-
-# Notas de trabajo
-CLAUDE.md
-propuesta/
